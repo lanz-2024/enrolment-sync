@@ -37,6 +37,9 @@ final class CsvReader
     /** Whether the record read last has text right after a closing quote. */
     private bool $textAfterQuote = false;
 
+    /** Whether a line after the first one of that record has as many delimiters as a row. */
+    private bool $rowLikeLine = false;
+
     /**
      * @param resource $handle
      */
@@ -105,6 +108,7 @@ final class CsvReader
                 headerWidth: $this->header->width(),
                 requiredWidth: $this->header->requiredWidth(),
                 textAfterQuote: $this->textAfterQuote,
+                swallowedRow: $this->hasSwallowedRow($cells),
                 loneCarriageReturn: preg_match('/\r(?!\n)/', $record) === 1,
             );
         }
@@ -206,6 +210,7 @@ final class CsvReader
     {
         $startLine = $this->linesRead;
         $this->textAfterQuote = false;
+        $this->rowLikeLine = false;
         $open = $this->endsInsideQuotes($record, false);
         while ($open) {
             $next = $this->readLine();
@@ -216,6 +221,7 @@ final class CsvReader
                 ));
             }
             $record .= $next;
+            $this->rowLikeLine = $this->rowLikeLine || $this->hasDelimitersOfARow($next);
             $open = $this->endsInsideQuotes($next, true);
         }
 
@@ -264,6 +270,31 @@ final class CsvReader
             }
             $position = $next + 1;
         }
+    }
+
+    /**
+     * The delimiters must also be inside the field that spans the lines: after a note in an early
+     * column, the last line of the note goes on with the rest of its own row.
+     *
+     * @param list<string> $cells of the record read last
+     */
+    private function hasSwallowedRow(array $cells): bool
+    {
+        if (!$this->rowLikeLine) {
+            return false;
+        }
+        foreach ($cells as $cell) {
+            if (str_contains($cell, "\n") && $this->hasDelimitersOfARow($cell)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hasDelimitersOfARow(string $text): bool
+    {
+        return substr_count($text, $this->delimiter) >= count(Header::REQUIRED) - 1;
     }
 
     /**

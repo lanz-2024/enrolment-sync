@@ -261,6 +261,55 @@ final class CsvReaderTest extends TestCase
         );
     }
 
+    /**
+     * @param list<bool> $joined
+     */
+    #[DataProvider('multiLineRecords')]
+    public function testASwallowedRowIsToldFromAMultiLineNote(string $contents, array $joined): void
+    {
+        self::assertSame(
+            $joined,
+            array_map(static fn (CsvRecord $r): bool => $r->looksLikeJoinedRows(), $this->read($contents)),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string, list<bool>}>
+     */
+    public static function multiLineRecords(): iterable
+    {
+        $row = static fn (string $email): string => "{$email},Ana,S,C,r,s,e,a,u";
+        $notesLast = self::HEADER . ",notes\n";
+        $notesFirst = 'notes,' . self::HEADER . "\n";
+
+        yield 'quote closing at the end of a later row' => [
+            $notesLast . $row('f1@b.co') . ",\"see note\n" . $row('f2@b.co') . ",\n"
+                . $row('f3@b.co') . ",5\"\n" . $row('f4@b.co') . ",\n",
+            [true, false],
+        ];
+        yield 'quote closing in the first column of the next row' => [
+            $notesFirst . '"see,' . $row('f1@b.co') . "\n5\"," . $row('f2@b.co') . "\n",
+            [true],
+        ];
+        yield 'quote closing in a middle column of the next row' => [
+            self::HEADER . "\nf1@b.co,\"Ana,S,C,r,s,e,a,u\nf2@b.co,Ben\",S,C,r,s,e,a,u\n",
+            [true],
+        ];
+        yield 'note with a few commas' => [
+            $notesLast . $row('f1@b.co') . ",\"first, second\nthird, fourth, fifth\"\n" . $row('f2@b.co') . ",\n",
+            [false, false],
+        ];
+        yield 'long note with commas on every line' => [
+            $notesLast . $row('f1@b.co') . ',"' . str_repeat("one, two, three\n", 10) . "\"\n",
+            [false],
+        ];
+        // The last line of the note also holds the rest of the row, with all its commas.
+        yield 'note before the other columns' => [
+            $notesFirst . "\"first, second\nthird, fourth\"," . $row('f1@b.co') . "\n," . $row('f2@b.co') . "\n",
+            [false, false],
+        ];
+    }
+
     public function testNulBytesAreDropped(): void
     {
         [$record] = $this->read(self::HEADER . "\na@b.co,A\0na,S,C,r,s,e,a,u\n");

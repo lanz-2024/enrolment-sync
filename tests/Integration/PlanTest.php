@@ -262,6 +262,25 @@ final class PlanTest extends ImportTestCase
         self::assertStringContainsString('the record on line 3', $this->warnings($file)[0]);
     }
 
+    public function testRowsInsideAStrayQuoteAreReportedAndKept(): void
+    {
+        $header = self::HEADER . ",notes\n";
+        $row = static fn (string $name, string $note): string => self::row(email: "{$name}@example.com") . ",{$note}\n";
+        $this->apply($this->file($header . $row('f1', '') . $row('f2', '') . $row('f3', '') . $row('f4', '')));
+
+        // Only an opening quote in the first note; the inch mark in the third closes it.
+        $file = $this->file($header . $row('f1', '"see note') . $row('f2', '') . $row('f3', '5"') . $row('f4', ''));
+
+        $rows = $this->previewRows($file);
+        self::assertSame(['skip/missing_field', 'unchanged/ok'], array_map(self::outcome(...), array_values($rows)));
+        self::assertSame(
+            'lines 2 to 4 of the file were read as one row: check for an unclosed quote',
+            $rows[1]->message,
+        );
+        self::assertSame([], $this->removals($file));
+        self::assertStringContainsString('the record on line 2', $this->warnings($file)[0]);
+    }
+
     public function testValuesSurviveTheCopyFormat(): void
     {
         $cells = ['a@b.co', "back\\slash \\N \\t", "tab\there", "new\nline\r\nhere", 'x', 'x', 'x', 'x', '"quoted" é😀'];

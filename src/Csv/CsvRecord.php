@@ -18,6 +18,7 @@ final readonly class CsvRecord
      * @param int                   $headerWidth   number of columns in the header
      * @param int                   $requiredWidth cells needed to reach every required column
      * @param bool                  $textAfterQuote a quoted field is followed by more text: "a"b
+     * @param bool                  $swallowedRow  a quoted field seems to hold a whole row
      * @param bool                  $loneCarriageReturn holds a "\r" that did not end the line
      */
     public function __construct(
@@ -29,6 +30,7 @@ final readonly class CsvRecord
         public int $headerWidth,
         public int $requiredWidth,
         public bool $textAfterQuote = false,
+        public bool $swallowedRow = false,
         public bool $loneCarriageReturn = false,
     ) {
     }
@@ -43,13 +45,13 @@ final readonly class CsvRecord
 
     /**
      * A stray quote probably swallowed the rows after it. The cell count alone does not show that:
-     * the quote usually ends inside a quoted field of a later row, and what is left of that row can
-     * make the count right again.
+     * the quote usually ends inside a later row, and what is left of that row can make the count
+     * right again.
      */
     public function isJoinedByQuote(): bool
     {
         return $this->physicalLines > 1
-            && ($this->textAfterQuote || $this->hasTooFewCells() || $this->hasTooManyCells());
+            && ($this->textAfterQuote || $this->swallowedRow || $this->hasTooFewCells() || $this->hasTooManyCells());
     }
 
     /**
