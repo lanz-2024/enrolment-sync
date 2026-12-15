@@ -7,7 +7,7 @@ namespace EnrolmentSync\Import;
 final readonly class PlanRow
 {
     /**
-     * @param ?string                                     $message explanation for people; null when there is nothing to add
+     * @param ?string                                     $message explanation for people, if there is one
      * @param array<string, array{?string, ?string}>|null $changes field => [stored value, new value]
      */
     public function __construct(

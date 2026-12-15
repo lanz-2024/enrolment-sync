@@ -151,7 +151,12 @@ final class PlanTest extends ImportTestCase
 
     public function testARemovalCarriesWhatThePreviewShows(): void
     {
-        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com', role: 'teacher', status: 'suspended')));
+        $this->apply($this->csv(
+            self::row(),
+            self::row(email: 'ben@example.com', role: 'teacher', status: 'suspended'),
+        ));
+        $endsAt = new \DateTimeImmutable('2026-11-01T04:00:00Z');
+        $expected = new Removal('ben@example.com', 'CS101', 'teacher', 'suspended', $endsAt);
 
         $removals = $this->service()->preview(
             $this->csv(self::row()),
@@ -160,7 +165,7 @@ final class PlanTest extends ImportTestCase
         );
 
         self::assertEquals(
-            [new Removal('ben@example.com', 'CS101', 'teacher', 'suspended', new \DateTimeImmutable('2026-11-01T04:00:00Z'))],
+            [$expected],
             $removals,
         );
     }

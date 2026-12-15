@@ -78,10 +78,10 @@ final readonly class Schema
     public function missingTables(): array
     {
         $missing = [];
-        $lookup = $this->db->prepare('SELECT to_regclass(?) IS NULL');
+        $lookup = $this->db->prepare('SELECT to_regclass(?)');
         foreach (self::TABLES as $table) {
             $lookup->execute([$table]);
-            if ($lookup->fetchColumn() === true) {
+            if ($lookup->fetchColumn() === null) {
                 $missing[] = $table;
             }
         }

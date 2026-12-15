@@ -38,7 +38,7 @@ final readonly class Arguments
         if ($command === null) {
             throw new UsageError('no command given');
         }
-        if (in_array($command, ['help', '--help', '-h'], true) || array_intersect($arguments, ['--help', '-h']) !== []) {
+        if ($command === 'help' || array_intersect([$command, ...$arguments], ['--help', '-h']) !== []) {
             return new self('help');
         }
         if ($command === 'create-schema') {

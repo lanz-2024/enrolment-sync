@@ -156,10 +156,10 @@ final class CsvReader
                 $usable -= 2;
             }
             $carry = substr($chunk, $usable);
-            fwrite($converted, mb_convert_encoding(substr($chunk, 0, $usable), 'UTF-8', $encoding));
+            fwrite($converted, self::toUtf8(substr($chunk, 0, $usable), $encoding));
         }
         if ($carry !== '') {
-            fwrite($converted, mb_convert_encoding($carry, 'UTF-8', $encoding));
+            fwrite($converted, self::toUtf8($carry, $encoding));
         }
 
         rewind($converted);
@@ -275,13 +275,23 @@ final class CsvReader
         foreach (str_getcsv($record, $this->delimiter, '"', '') as $cell) {
             $cell = (string) $cell;
             if (!$isUtf8 && !mb_check_encoding($cell, 'UTF-8')) {
-                $cell = mb_convert_encoding($cell, 'UTF-8', 'Windows-1252');
+                $cell = self::toUtf8($cell, 'Windows-1252');
             }
             // PostgreSQL cannot store NUL in text.
             $cells[] = str_replace("\0", '', $cell);
         }
 
         return $cells;
+    }
+
+    private static function toUtf8(string $bytes, string $encoding): string
+    {
+        $text = mb_convert_encoding($bytes, 'UTF-8', $encoding);
+        if ($text === false) {
+            throw new CsvFormatError(sprintf('the file cannot be converted from %s to UTF-8', $encoding));
+        }
+
+        return $text;
     }
 
     /**

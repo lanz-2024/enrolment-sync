@@ -70,7 +70,12 @@ final readonly class RowValidator
             if ($values[$field] !== '' && !in_array($values[$field], $allowed, true)) {
                 $problems[] = [
                     Reason::MissingField,
-                    sprintf('%s "%s" is not one of %s', $field, self::shorten($values[$field]), implode(', ', $allowed)),
+                    sprintf(
+                        '%s "%s" is not one of %s',
+                        $field,
+                        self::shorten($values[$field]),
+                        implode(', ', $allowed),
+                    ),
                 ];
             }
         }

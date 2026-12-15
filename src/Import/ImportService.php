@@ -96,7 +96,7 @@ final readonly class ImportService
             $this->lock($db);
             $plan = (new Planner($db))->plan($reader, $file, $options);
             if ($expectedDigest !== null && !hash_equals($expectedDigest, $plan->digest)) {
-                throw new PlanChanged('the database changed after the preview: preview the file again before applying it');
+                throw new PlanChanged('the database changed after the preview: preview the file again first');
             }
             if ($beforeWrite !== null) {
                 $beforeWrite($plan);
@@ -104,7 +104,9 @@ final readonly class ImportService
             $runId = (new PlanWriter($db))->write($plan, $source, $fileName ?? basename($path));
             $db->commit();
 
-            return [$plan, new ImportRun($runId, $plan->summary, new \DateTimeImmutable('now', new \DateTimeZone('UTC')))];
+            $appliedAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+
+            return [$plan, new ImportRun($runId, $plan->summary, $appliedAt)];
         });
 
         if ($consumer !== null) {
