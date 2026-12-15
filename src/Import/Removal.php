@@ -13,6 +13,8 @@ final readonly class Removal
         public string $email,
         public string $courseCode,
         public string $role,
+        public string $status,
+        public \DateTimeImmutable $endsAt,
     ) {
     }
 }

@@ -70,12 +70,48 @@ final class CliTest extends CliTestCase
         self::assertSame(0, $exitCode);
         self::assertStringContainsString('ana@example.com CS101; status: active -> suspended', $stdout);
         self::assertStringContainsString('email "x" is not a valid address', $stdout);
-        self::assertStringContainsString('gone@example.com  CS101  student', $stdout);
+        self::assertStringContainsString(
+            "\nWould remove (not in this file):\n  gone@example.com  CS101  student\n",
+            $stdout,
+        );
         self::assertStringContainsString('2 rows: create 0, update 1, unchanged 0, skip 1, conflict 0', $stdout);
         self::assertStringEndsWith("Rejected rows: 1\nRemovals: 1\nDry run: nothing was written.\n", $stdout);
 
         [, $stdout] = $this->sync(['import', '--file', $file, '--keep-missing']);
         self::assertStringEndsWith("Removals: 0\nApplied: import run #2\n", $stdout);
+    }
+
+    public function testRemovalsAreListedInTextAndCountedBesideJson(): void
+    {
+        $this->apply($this->csv(
+            self::row(),
+            self::row(email: 'zed@example.com', role: 'teacher'),
+            self::row(email: 'ben@example.com', course: 'B2'),
+            self::row(email: 'ben@example.com', course: 'A1'),
+        ));
+        $file = $this->csv(self::row());
+        $json = "{\"rows\":[{\"line\":1,\"action\":\"unchanged\",\"reason\":\"ok\"}]}\n";
+
+        self::assertSame(
+            [0, $json, "3 stored enrolments not in this file will be removed\n"],
+            $this->sync(['import', '--file', $file, '--dry-run', '--format=json']),
+        );
+        self::assertSame(4, $this->countRows('enrolments'));
+
+        [$exitCode, $stdout, $stderr] = $this->sync(['import', '--file', $file]);
+        self::assertSame([0, ''], [$exitCode, $stderr]);
+        self::assertStringContainsString(
+            "\nRemoved (not in this file):\n  ben@example.com  A1  student\n"
+            . "  ben@example.com  B2  student\n  zed@example.com  CS101  teacher\n",
+            $stdout,
+        );
+        self::assertSame(1, $this->countRows('enrolments'));
+
+        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com')));
+        self::assertSame(
+            [0, $json, "1 stored enrolment not in this file was removed\n"],
+            $this->sync(['import', '--file', $file, '--format=json']),
+        );
     }
 
     public function testAHeaderWithoutRowsIsAnEmptyResult(): void

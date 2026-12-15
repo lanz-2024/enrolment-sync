@@ -208,7 +208,7 @@ final readonly class Planner
     {
         $this->db->exec(sprintf(<<<'SQL'
             CREATE TEMP TABLE import_removals AS
-            SELECT e.id, e.email, e.course_code, e.role, e.source_updated_at
+            SELECT e.id, e.email, e.course_code, e.role, e.status, e.ends_at, e.source_updated_at
             FROM enrolments e
             WHERE %s AND NOT EXISTS (
                 SELECT 1 FROM import_stage s WHERE s.email = e.email AND s.course_code = e.course_code

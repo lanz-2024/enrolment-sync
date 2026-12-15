@@ -61,8 +61,8 @@ final readonly class PlanPrinter
         $summary = $plan->summary;
         if ($summary->removals > 0) {
             $this->write(sprintf(
-                "\nStored enrolments that are not in the file (%s):\n",
-                $run === null ? 'an import removes them' : 'removed',
+                "\n%s (not in this file):\n",
+                $run === null ? 'Would remove' : 'Removed',
             ));
             foreach ($plan->removals() as $removal) {
                 $this->write(sprintf("  %s  %s  %s\n", $removal->email, $removal->courseCode, $removal->role));

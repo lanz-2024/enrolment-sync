@@ -86,16 +86,23 @@ final class Plan
     }
 
     /**
-     * Stored enrolments that applying the plan deletes.
+     * Stored enrolments that applying the plan deletes, by email and course.
      *
      * @return \Generator<int, Removal>
      */
     public function removals(): \Generator
     {
-        $rows = $this->fetch('SELECT email, course_code, role FROM import_removals ORDER BY email, course_code');
-        /** @var array{email: string, course_code: string, role: string} $row */
+        $rows = $this->fetch('SELECT email, course_code, role, status, ends_at
+                              FROM import_removals ORDER BY email, course_code');
+        /** @var array{email: string, course_code: string, role: string, status: string, ends_at: string} $row */
         foreach ($rows as $row) {
-            yield new Removal($row['email'], $row['course_code'], $row['role']);
+            yield new Removal(
+                email: $row['email'],
+                courseCode: $row['course_code'],
+                role: $row['role'],
+                status: $row['status'],
+                endsAt: new \DateTimeImmutable($row['ends_at']),
+            );
         }
     }
 

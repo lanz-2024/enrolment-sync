@@ -97,6 +97,16 @@ final readonly class Application
             foreach ($plan->warnings as $warning) {
                 fwrite($this->stderr, "Warning: {$warning}\n");
             }
+            $removals = $plan->summary->removals;
+            if ($arguments->json && $removals > 0) {
+                // The JSON shape is fixed and has no place for removals.
+                fwrite($this->stderr, sprintf(
+                    "%d stored enrolment%s not in this file %s removed\n",
+                    $removals,
+                    $removals === 1 ? '' : 's',
+                    $run === null ? 'will be' : ($removals === 1 ? 'was' : 'were'),
+                ));
+            }
             $printer = new PlanPrinter($this->stdout);
             try {
                 $arguments->json ? $printer->json($plan) : $printer->text($plan, $run);

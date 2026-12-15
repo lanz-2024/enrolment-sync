@@ -8,6 +8,7 @@ use EnrolmentSync\Import\Action;
 use EnrolmentSync\Import\ImportOptions;
 use EnrolmentSync\Import\Plan;
 use EnrolmentSync\Import\PlanRow;
+use EnrolmentSync\Import\Removal;
 
 /**
  * How rows are classified, against each other and against stored data.
@@ -146,6 +147,22 @@ final class PlanTest extends ImportTestCase
 
         self::assertSame(['ana@example.com BIO150'], $this->removals($next));
         self::assertSame([], $this->removals($next, keepMissing: true));
+    }
+
+    public function testARemovalCarriesWhatThePreviewShows(): void
+    {
+        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com', role: 'teacher', status: 'suspended')));
+
+        $removals = $this->service()->preview(
+            $this->csv(self::row()),
+            new ImportOptions(),
+            static fn (Plan $plan): array => iterator_to_array($plan->removals(), false),
+        );
+
+        self::assertEquals(
+            [new Removal('ben@example.com', 'CS101', 'teacher', 'suspended', new \DateTimeImmutable('2026-11-01T04:00:00Z'))],
+            $removals,
+        );
     }
 
     public function testAFileWithoutValidRowsRemovesNothing(): void
