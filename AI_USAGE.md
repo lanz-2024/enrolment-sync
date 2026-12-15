@@ -22,7 +22,7 @@ It was noticed by feeding the filter a deliberately broken character before buil
 
 A quote that is opened and never properly closed makes a CSV parser read several lines as one row. The code looked for this by counting fields, but the count can come out right by accident. In a test, three rows became one "valid" update, and the two swallowed enrolments would have been deleted.
 
-The test for this case failed on its first run, and the first fix looked for text directly after a closing quote. That was not enough. An independent review later built a file where the quote closed neatly at the end of a line, and two rows disappeared without a message. A record that spans several lines is now also rejected when one of its lines looks like a row of its own, and the import deletes nothing.
+The test for this case failed on its first run, and the first fix looked for text directly after a closing quote. That was not enough. A review by a separate Claude session later built a file where the quote closed neatly at the end of a line, and two rows disappeared without a message. A record that spans several lines is now also rejected when one of its lines looks like a row of its own, and the import deletes nothing.
 
 ### The wrong half of a repeated hour
 

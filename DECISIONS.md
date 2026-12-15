@@ -27,11 +27,11 @@ Read literally, an enrolment that is stored but missing from the file has to go,
 - The preview gives the number of removals and lists them (the MCP preview shows the first 50). JSON output from the CLI keeps the exact shape in the brief and reports the number on stderr.
 - `--keep-missing` (a checkbox in the UI) turns removals off. Use it when a file covers only part of the institution, which is possible because the brief mentions several exporting systems.
 - A rejected row protects every stored enrolment of that person, because its other columns cannot be trusted. A typo in a date, or a stray comma that shifts the columns, should not unenrol someone.
-- Nothing is removed when the file has no valid rows, or when a stray quote or a lone carriage return appears to have joined several rows into one.
+- Nothing is removed when the file has no valid rows, or when several rows appear to have been joined into one by a stray quote, a lone carriage return or a missing line break.
 
 Known limit: a missing row has no `source_updated_at`, so the rule about older data cannot protect it. Importing last month's file again would remove enrolments created since then. I considered keeping any enrolment newer than everything in the file, but that would also keep the most recently edited enrolment after it had been withdrawn. The preview is the safeguard here.
 
-A typo in the email address is a limit too: the row cannot be matched to anyone, so the person's stored enrolment counts as missing. The preview warns when a file has such rows and removals.
+A typo in the email address, or a stray comma that shifts the email column, is a limit too: the row cannot be matched to anyone, so the person's stored enrolment counts as missing. The preview warns when a file has such rows and removals.
 
 People are never deleted, only their enrolments.
 
@@ -89,6 +89,8 @@ The delimiter (comma, semicolon, tab or pipe) is detected from the header. Commo
 Course codes are stored in capitals, so `cs101` and `CS101` are one course.
 
 A file that is missing a required column, has a quoted field that never closes, or has a header joined with the row after it is rejected as a whole, because the rows after the problem cannot be trusted.
+
+A multi-line quoted note with many commas can be mistaken for a swallowed row. The row is then rejected with a message, and nothing is deleted.
 
 ## What counts as an update
 

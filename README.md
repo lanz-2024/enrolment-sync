@@ -68,7 +68,7 @@ Errors look like `{"error": {"code": "plan_changed", "message": "..."}}`.
 
 ## MCP server
 
-`bin/mcp` speaks the Model Context Protocol over stdio and offers two tools, `preview_import` and `apply_import`. Applying needs the token that the preview returned for the same file. Paths must be inside the project folder. A client configuration looks like this:
+`bin/mcp` speaks the Model Context Protocol over stdio and offers two tools, `preview_import` and `apply_import`. Applying needs the token that the preview returned for the same file. Files must be inside the project folder to be visible in the container. A client configuration looks like this:
 
 ```json
 {
