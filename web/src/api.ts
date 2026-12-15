@@ -63,11 +63,11 @@ export interface RowsQuery {
   limit: number;
 }
 
-export interface RowsPage {
+export interface Page<T> {
   total: number;
   offset: number;
   limit: number;
-  rows: PreviewRow[];
+  rows: T[];
 }
 
 export interface Health {
@@ -109,7 +109,7 @@ export async function getRows(
   id: string,
   query: RowsQuery,
   signal?: AbortSignal,
-): Promise<RowsPage> {
+): Promise<Page<PreviewRow>> {
   const params = new URLSearchParams();
   if (query.action) params.set('action', query.action);
   if (query.reason) params.set('reason', query.reason);
@@ -210,9 +210,7 @@ type WireImport = Omit<ImportSummary, 'summary' | 'applied'> & {
   applied?: WireApplyResult | null;
 };
 
-type WireRowsPage = Omit<RowsPage, 'rows'> & {
-  rows: (Omit<PreviewRow, 'changes'> & { changes?: Changes | never[] | null })[];
-};
+type WireRowsPage = Page<Omit<PreviewRow, 'changes'> & { changes?: Changes | never[] | null }>;
 
 function toImportSummary(wire: WireImport): ImportSummary {
   return {

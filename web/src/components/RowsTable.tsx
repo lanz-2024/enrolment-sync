@@ -1,9 +1,10 @@
-import { memo, useEffect, useReducer, useState } from 'react';
-import { type Action, ACTIONS, type PlanSummary, type PreviewRow, type Reason, REASONS } from '../api';
-import { ACTION_LABELS, formatChanges, formatCount, REASON_LABELS } from '../format';
+import { memo, useCallback, useEffect, useReducer, useState } from 'react';
+import { type Action, ACTIONS, getRows, type PlanSummary, type PreviewRow, type Reason, REASONS } from '../api';
+import { ACTION_LABELS, formatChanges, REASON_LABELS } from '../format';
 import { initialQuery, queryReducer } from '../previewQuery';
-import { useRows } from '../useRows';
+import { usePage } from '../usePage';
 import { ActionBadge } from './ActionBadge';
+import { Pager } from './Pager';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -16,7 +17,8 @@ interface Props {
 export function RowsTable({ importId, summary, pageSize = 100 }: Props) {
   const [query, dispatch] = useReducer(queryReducer, pageSize, initialQuery);
   const [searchText, setSearchText] = useState('');
-  const { page, error, loading, retry } = useRows(importId, query);
+  const load = useCallback((signal: AbortSignal) => getRows(importId, query, signal), [importId, query]);
+  const { page, error, loading, retry } = usePage(load);
 
   useEffect(() => {
     const q = searchText.trim();
@@ -81,34 +83,18 @@ export function RowsTable({ importId, summary, pageSize = 100 }: Props) {
         </button>
       </div>
 
-      {error && (
-        <p role="alert" className="notice notice-error">
-          <strong>The rows could not be loaded.</strong> {error}{' '}
-          <button type="button" className="secondary" onClick={retry}>
-            Try again
-          </button>
-        </p>
-      )}
-
-      <nav className="pager" aria-label="Row pages">
-        <button
-          type="button"
-          className="secondary"
-          disabled={loading || query.offset === 0}
-          onClick={() => dispatch({ type: 'previous' })}
-        >
-          Previous
-        </button>
-        <span role="status">{loading ? 'Loading rows…' : page && describePage(page)}</span>
-        <button
-          type="button"
-          className="secondary"
-          disabled={loading || !page || query.offset + query.limit >= page.total}
-          onClick={() => dispatch({ type: 'next' })}
-        >
-          Next
-        </button>
-      </nav>
+      <Pager
+        label="Row pages"
+        page={page}
+        loading={loading}
+        error={error}
+        offset={query.offset}
+        limit={query.limit}
+        emptyText="No rows match these filters."
+        onPrevious={() => dispatch({ type: 'previous' })}
+        onNext={() => dispatch({ type: 'next' })}
+        onRetry={retry}
+      />
 
       {page && page.rows.length > 0 && (
         <div className="table-scroll" role="region" aria-label="Rows, scrollable" tabIndex={0}>
@@ -168,8 +154,3 @@ const Row = memo(function Row({ row }: { row: PreviewRow }) {
     </tr>
   );
 });
-
-function describePage({ total, offset, rows }: { total: number; offset: number; rows: unknown[] }): string {
-  if (rows.length === 0) return 'No rows match these filters.';
-  return `Rows ${offset + 1} to ${offset + rows.length} of ${formatCount(total, 'row')}`;
-}

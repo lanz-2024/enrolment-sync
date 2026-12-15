@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react';
-import { getRows, type RowsPage, type RowsQuery } from './api';
+import type { Page } from './api';
 
-interface RowsState {
-  page: RowsPage | null;
+interface PageState<T> {
+  page: Page<T> | null;
   error: string | null;
   loading: boolean;
 }
 
-/** Loads one page of preview rows. A newer query cancels the older one, so answers cannot arrive out of order. */
-export function useRows(importId: string, query: RowsQuery): RowsState & { retry: () => void } {
-  const [state, setState] = useState<RowsState>({ page: null, error: null, loading: true });
+/**
+ * Loads one page of rows whenever `load` changes, so callers must memoise it with useCallback.
+ * A newer load cancels the older one, so answers cannot arrive out of order.
+ */
+export function usePage<T>(load: (signal: AbortSignal) => Promise<Page<T>>): PageState<T> & { retry: () => void } {
+  const [state, setState] = useState<PageState<T>>({ page: null, error: null, loading: true });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setState((previous) => ({ ...previous, error: null, loading: true }));
 
-    getRows(importId, query, controller.signal).then(
+    load(controller.signal).then(
       (page) => {
         if (!controller.signal.aborted) setState({ page, error: null, loading: false });
       },
@@ -28,7 +31,7 @@ export function useRows(importId: string, query: RowsQuery): RowsState & { retry
     );
 
     return () => controller.abort();
-  }, [importId, query, attempt]);
+  }, [load, attempt]);
 
   return { ...state, retry: () => setAttempt((count) => count + 1) };
 }
