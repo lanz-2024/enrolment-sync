@@ -11,9 +11,15 @@ final class Normalizer
 {
     private const int MAX_EMAIL_LENGTH = 254;
 
+    /** Control characters, soft hyphen, zero-width space, word joiners, byte order and direction marks. */
+    private const string INVISIBLE = '/[\x{00}-\x{1F}\x{7F}-\x{9F}\x{AD}\x{61C}\x{200B}\x{200E}\x{200F}'
+        . '\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]+/u';
+
+    private const array ZERO_WIDTH_JOINERS = ["\u{200C}", "\u{200D}"];
+
     /**
-     * Composes accents (NFC), drops invisible characters and collapses white space. Zero-width
-     * joiners stay: they change the meaning of words in some scripts.
+     * Drops invisible characters, collapses white space and composes accents (NFC). The zero-width
+     * joiner and non-joiner stay, because some scripts need them to write a name correctly; see key().
      */
     public function text(string $value): string
     {
@@ -21,12 +27,21 @@ final class Normalizer
             return $value;
         }
 
-        $value = (string) \Normalizer::normalize($value, \Normalizer::FORM_C);
         // White space first: tab and newline are control characters, but they separate words.
         $value = (string) preg_replace('/[\s\p{Z}]+/u', ' ', $value);
-        $value = (string) preg_replace('/[\x{00}-\x{1F}\x{7F}-\x{9F}\x{200B}\x{FEFF}]+/u', '', $value);
+        $value = (string) preg_replace(self::INVISIBLE, '', $value);
+        $value = trim((string) preg_replace('/ {2,}/', ' ', $value), ' ');
 
-        return trim((string) preg_replace('/ {2,}/', ' ', $value), ' ');
+        // Last, because an invisible character may stand between a letter and its accent.
+        return (string) \Normalizer::normalize($value, \Normalizer::FORM_C);
+    }
+
+    /**
+     * For values that are compared or parsed: two that look the same must be the same.
+     */
+    public function key(string $value): string
+    {
+        return $this->text(str_replace(self::ZERO_WIDTH_JOINERS, '', $value));
     }
 
     /**
@@ -35,7 +50,7 @@ final class Normalizer
      */
     public function email(string $value): string
     {
-        $email = mb_strtolower($this->text($value));
+        $email = mb_strtolower($this->key($value));
         if (str_starts_with($email, 'mailto:')) {
             $email = ltrim(substr($email, 7));
         }
@@ -85,7 +100,7 @@ final class Normalizer
 
     public function courseCode(string $value): string
     {
-        return mb_strtoupper($this->text($value));
+        return mb_strtoupper($this->key($value));
     }
 
     /**
@@ -93,6 +108,6 @@ final class Normalizer
      */
     public function keyword(string $value): string
     {
-        return mb_strtolower($this->text($value));
+        return mb_strtolower($this->key($value));
     }
 }

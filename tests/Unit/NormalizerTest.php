@@ -24,6 +24,11 @@ final class NormalizerTest extends TestCase
         yield 'trims and collapses' => ["  Ana \t\r\n  Maria ", 'Ana Maria'];
         yield 'no-break and ideographic spaces' => ["\u{A0}Ana\u{A0}\u{3000}Maria\u{A0}", 'Ana Maria'];
         yield 'zero-width space and BOM' => ["\u{FEFF}An\u{200B}a", 'Ana'];
+        yield 'soft hyphen, direction marks and word joiner' => [
+            "\u{202A}An\u{AD}a\u{202C}\u{200E}\u{200F}\u{2060}\u{2064}\u{2066}\u{2069}",
+            'Ana',
+        ];
+        yield 'invisible character before an accent' => ["Zoe\u{200B}\u{308}", 'Zoë'];
         yield 'control characters' => ["A\x07n\u{85}a\x1F", 'An a'];
         yield 'a control character between spaces' => ["Ana \x07 Maria", 'Ana Maria'];
         yield 'decomposed accent' => ["Zoe\u{308}", 'Zoë'];
@@ -49,6 +54,11 @@ final class NormalizerTest extends TestCase
         yield 'plain' => ['user1@example.com', 'user1@example.com', true];
         yield 'upper case' => ['USER15@EXAMPLE.COM', 'user15@example.com', true];
         yield 'surrounding white space' => ["\u{A0} a@example.com\t", 'a@example.com', true];
+        yield 'invisible characters' => [
+            "a\u{200E}n\u{2060}a\u{AD}@exam\u{200D}ple\u{200C}.com",
+            'ana@example.com',
+            true,
+        ];
         yield 'mailto' => ['MAILTO:a@example.com', 'a@example.com', true];
         yield 'dots and tags are significant' => ['a.b+c@gmail.com', 'a.b+c@gmail.com', true];
         yield 'international domain' => ['Ana@MÜNCHEN.example', 'ana@xn--mnchen-3ya.example', true];
@@ -93,5 +103,7 @@ final class NormalizerTest extends TestCase
     {
         self::assertSame('CS 101', (new Normalizer())->courseCode(" cs\u{A0}101 "));
         self::assertSame('student', (new Normalizer())->keyword(' Student '));
+        self::assertSame('CS101', (new Normalizer())->courseCode("cs\u{200D}101\u{200E}"));
+        self::assertSame('student', (new Normalizer())->keyword("stu\u{200C}dent\u{AD}"));
     }
 }

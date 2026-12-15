@@ -52,6 +52,14 @@ final class PlanTest extends ImportTestCase
         self::assertSame('create/ok', self::outcome($rows[4]));
     }
 
+    public function testAnInvisibleCharacterDoesNotHideARoleConflict(): void
+    {
+        self::assertSame(
+            [1 => 'conflict/role_conflict_in_file', 2 => 'conflict/role_conflict_in_file'],
+            $this->outcomes($this->csv(self::row(), self::row(course: "CS101\u{200E}", role: 'teacher'))),
+        );
+    }
+
     public function testALongConflictMessageIsCut(): void
     {
         $rows = $this->previewRows($this->csv(

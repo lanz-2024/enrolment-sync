@@ -100,6 +100,14 @@ final class RowValidatorTest extends TestCase
         ];
     }
 
+    public function testInvisibleCharactersDoNotSpoilAValue(): void
+    {
+        $fields = array_map(static fn (string $value): string => "\u{200E}{$value}\u{200D}\u{2060}", self::VALID);
+        unset($fields['first_name'], $fields['last_name']);
+
+        self::assertNull($this->validate($fields)->message);
+    }
+
     public function testEndingAtTheStartIsAllowed(): void
     {
         self::assertTrue($this->validate(['ends_at' => self::VALID['starts_at']])->isValid());

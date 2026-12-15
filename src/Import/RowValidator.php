@@ -139,7 +139,7 @@ final readonly class RowValidator
                 'first_name', 'last_name' => $this->normalizer->name($value),
                 'course_code' => $this->normalizer->courseCode($value),
                 'role', 'status' => $this->normalizer->keyword($value),
-                default => $this->normalizer->text($value),
+                default => $this->normalizer->key($value),
             };
         }
 
