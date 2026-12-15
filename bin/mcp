@@ -1,0 +1,25 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use EnrolmentSync\AppSecret;
+use EnrolmentSync\Config;
+use EnrolmentSync\Exception\SyncException;
+use EnrolmentSync\Import\PreviewToken;
+use EnrolmentSync\Mcp\ImportTools;
+use EnrolmentSync\Mcp\Server;
+
+// stdout carries JSON-RPC messages and nothing else.
+ini_set('display_errors', 'stderr');
+
+require __DIR__ . '/../vendor/autoload.php';
+
+try {
+    $config = Config::fromEnv(getenv());
+    $tokens = new PreviewToken(AppSecret::load($config), $config->previewTokenTtlSeconds);
+    (new Server(new ImportTools($config, $tokens), STDERR))->run(STDIN, STDOUT);
+} catch (SyncException $e) {
+    fwrite(STDERR, "Error: {$e->getMessage()}\n");
+    exit(1);
+}

@@ -11,6 +11,9 @@ use EnrolmentSync\Exception\ConfigError;
  */
 final readonly class Config
 {
+    /**
+     * @param ?string $importRoot the only directory the MCP server may read files from; null for any
+     */
     public function __construct(
         public string $dbHost,
         public int $dbPort,
@@ -23,6 +26,7 @@ final readonly class Config
         #[\SensitiveParameter]
         public string $appSecret,
         public int $previewTokenTtlSeconds,
+        public ?string $importRoot,
     ) {
     }
 
@@ -41,6 +45,7 @@ final readonly class Config
             importLockTimeoutSeconds: self::positiveInt($env, 'IMPORT_LOCK_TIMEOUT', 30),
             appSecret: $env['APP_SECRET'] ?? '',
             previewTokenTtlSeconds: self::positiveInt($env, 'PREVIEW_TOKEN_TTL', 3600),
+            importRoot: self::string($env, 'IMPORT_ROOT', '') ?: null,
         );
     }
 

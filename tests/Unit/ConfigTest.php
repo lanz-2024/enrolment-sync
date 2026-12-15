@@ -23,6 +23,7 @@ final class ConfigTest extends TestCase
         self::assertSame(dirname(__DIR__, 2) . '/storage', $config->storageDir);
         self::assertSame(30, $config->importLockTimeoutSeconds);
         self::assertSame(3600, $config->previewTokenTtlSeconds);
+        self::assertNull($config->importRoot);
     }
 
     public function testEnvironmentOverridesDefaults(): void
@@ -32,6 +33,7 @@ final class ConfigTest extends TestCase
         self::assertSame('db', $config->dbHost);
         self::assertSame(6000, $config->dbPort);
         self::assertSame(5, $config->importLockTimeoutSeconds);
+        self::assertSame('/imports', Config::fromEnv(['IMPORT_ROOT' => '/imports'])->importRoot);
     }
 
     #[DataProvider('badNumbers')]
