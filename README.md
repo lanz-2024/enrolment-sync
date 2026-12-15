@@ -19,7 +19,7 @@ The first start takes a few minutes, because it builds the PHP image and install
 
 Startup creates the database tables. Ports 5173, 8080 and 5432 must be free, and they are only reachable from your own machine.
 
-To start again with an empty database, run `docker compose down -v`. This deletes everything that was imported.
+To start again with an empty database, run `docker compose down -v`. This deletes everything that was imported, but uploaded files and previews stay in `storage/`.
 
 ## Web UI
 
@@ -68,7 +68,7 @@ Errors look like `{"error": {"code": "plan_changed", "message": "..."}}`.
 
 ## MCP server
 
-`bin/mcp` speaks the Model Context Protocol over stdio and offers two tools, `preview_import` and `apply_import`. Applying needs the token that the preview returned for the same file. A client configuration looks like this:
+`bin/mcp` speaks the Model Context Protocol over stdio and offers two tools, `preview_import` and `apply_import`. Applying needs the token that the preview returned for the same file. Paths must be inside the project folder. A client configuration looks like this:
 
 ```json
 {
@@ -103,7 +103,7 @@ All settings are environment variables. `docker compose` also reads them from a 
 | `IMPORT_LOCK_TIMEOUT` | `30` | seconds an import waits for another one to finish |
 | `PREVIEW_TOKEN_TTL` | `3600` | seconds a preview can be applied |
 | `APP_SECRET` | generated | signs preview tokens; kept in `STORAGE_DIR` when generated |
-| `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1],api` | host names the API answers to |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1],api` | host names the API answers to; keep `api` in the list, because the Docker UI uses that name |
 | `STORAGE_DIR` | `storage/` | uploaded files and previews |
 | `IMPORT_ROOT` | not set | if set, the only folder the MCP server may read files from |
 

@@ -26,10 +26,12 @@ Read literally, an enrolment that is stored but missing from the file has to go,
 
 - The preview gives the number of removals and lists them (the MCP preview shows the first 50). JSON output from the CLI keeps the exact shape in the brief and reports the number on stderr.
 - `--keep-missing` (a checkbox in the UI) turns removals off. Use it when a file covers only part of the institution, which is possible because the brief mentions several exporting systems.
-- An enrolment stays if any row in the file mentions it, including a rejected row. A typo in a date should not unenrol someone.
-- Nothing is removed when the file has no valid rows, or when a stray quote appears to have joined several rows into one.
+- A rejected row protects every stored enrolment of that person, because its other columns cannot be trusted. A typo in a date, or a stray comma that shifts the columns, should not unenrol someone.
+- Nothing is removed when the file has no valid rows, or when a stray quote or a lone carriage return appears to have joined several rows into one.
 
 Known limit: a missing row has no `source_updated_at`, so the rule about older data cannot protect it. Importing last month's file again would remove enrolments created since then. I considered keeping any enrolment newer than everything in the file, but that would also keep the most recently edited enrolment after it had been withdrawn. The preview is the safeguard here.
+
+A typo in the email address is a limit too: the row cannot be matched to anyone, so the person's stored enrolment counts as missing. The preview warns when a file has such rows and removals.
 
 People are never deleted, only their enrolments.
 
@@ -37,7 +39,7 @@ A corrected `rejects.csv` covers only part of the data, so it has to be imported
 
 ## Duplicates where the later row is newer
 
-The brief says the first occurrence wins, and it also says never to replace newer data with older data. These pull in opposite directions when the second copy of a row is the newer one. I followed the explicit rule: the first row is used and the later one is `duplicate_in_file`. The message on the skipped row says that it is newer, so someone can check it.
+The brief says the first occurrence wins, and it also says never to replace newer data with older data. These pull in opposite directions when the second copy of a row is the newer one. I followed the explicit rule: the first row is used and the later one is `duplicate_in_file`. The message on the skipped row says that it is newer, so someone can check it. The first row also decides when it is older than the stored enrolment: then neither row is used, and the message says so.
 
 "Earlier row" is read as the first row of the group. With three copies, the second and third are both compared with the first.
 
@@ -70,10 +72,11 @@ A row with several problems gets one code, chosen in the order the brief lists t
 - In spring the clocks skip an hour (02:30 on 27 September 2026 never happens). Such a time is a `bad_date`.
 - In autumn an hour happens twice (02:30 on 5 April 2026). The file cannot say which one is meant. PHP takes the second, in standard time, and a test fixes that behaviour.
 - `11/03/2026` is rejected, because it could be March or November.
+- The compact form `20260311T090000` and the time `24:00:00` are valid ISO 8601, but they are rejected as well.
 
 ## Names and emails
 
-Names are trimmed, repeated spaces are collapsed, and accents are stored in one Unicode form (NFC). A name typed entirely in capitals or entirely in lower case is capitalised: `O'BRIEN` becomes `O'Brien`. Mixed case is kept, so `McDonald` and `van der Berg` survive. The rule cannot recover `MCDONALD`, which becomes `Mcdonald`.
+Names are trimmed, repeated spaces are collapsed, and accents are stored in one Unicode form (NFC). A name typed entirely in capitals or entirely in lower case is capitalised: `O'BRIEN` becomes `O'Brien`. Mixed case is kept, so `McDonald` and `van der Berg` survive. The rule cannot recover `MCDONALD`, which becomes `Mcdonald`, and short names in capitals such as `AJ` become `Aj`.
 
 Emails are stored in lower case, with international domains in their ASCII form. Strictly, the part before the `@` can be case sensitive, but in practice mail systems ignore case, and treating two spellings as two people would be worse. Dots and `+tags` are kept, since only some providers ignore them.
 
@@ -81,11 +84,11 @@ One person can appear in several rows with different names. The name comes from 
 
 ## Files from different systems
 
-The delimiter (comma, semicolon, tab or pipe) is detected from the header. Common header variants such as `Email Address` and `surname` are recognised. That list is a guess, because the sample shows only one format. An exact column name wins over a variant, so a file with both `course_id` and `course_code` uses `course_code`. UTF-8, UTF-16 (with a byte order mark) and Windows-1252 files are read. Unknown columns such as `notes` are ignored, and they are kept in `rejects.csv`. A row may leave out such a column at its end.
+The delimiter (comma, semicolon, tab or pipe) is detected from the header. Common header variants such as `Email Address` and `surname` are recognised. That list is a guess, because the sample shows only one format. An exact column name wins over a variant, so a file with both `course_id` and `course_code` uses `course_code`. UTF-8, UTF-16 (with a byte order mark) and Windows-1252 files are read. UTF-16 without a byte order mark is refused. Unknown columns such as `notes` are ignored, and they are kept in `rejects.csv`. A row may leave out such a column at its end.
 
 Course codes are stored in capitals, so `cs101` and `CS101` are one course.
 
-A file that is missing a required column, or has a quoted field that never closes, is rejected as a whole, because the rows after the problem cannot be trusted.
+A file that is missing a required column, has a quoted field that never closes, or has a header joined with the row after it is rejected as a whole, because the rows after the problem cannot be trusted.
 
 ## What counts as an update
 
