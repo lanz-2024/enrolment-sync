@@ -92,7 +92,7 @@ final class Normalizer
         }
 
         return (string) preg_replace_callback(
-            "/(^|[\\s\\-'’.])(\\p{L})/u",
+            "/(^|[\\s\\-'’.(\"])(\\p{L})/u",
             static fn (array $match): string => $match[1] . mb_convert_case($match[2], MB_CASE_TITLE),
             $lower,
         );

@@ -92,6 +92,8 @@ final class NormalizerTest extends TestCase
         yield 'hyphen' => ['mary-jane', 'Mary-Jane'];
         yield 'initials' => ['J.R.', 'J.R.'];
         yield 'lower case initials' => ['j.r. smith', 'J.R. Smith'];
+        yield 'brackets' => ['JOHN (JACK)', 'John (Jack)'];
+        yield 'quotes' => ['JOHN "JACK" DOE', 'John "Jack" Doe'];
         yield 'several words' => ['  ANA   MARIA ', 'Ana Maria'];
         yield 'accents' => ['ÉLODIE', 'Élodie'];
         yield 'decomposed accents' => ["E\u{301}LODIE", 'Élodie'];
