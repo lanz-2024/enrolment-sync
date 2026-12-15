@@ -112,10 +112,16 @@ abstract class HttpTestCase extends ImportTestCase
     }
 
     /**
+     * @param list<string> $headers
+     *
      * @return array{int, array<string, mixed>}
      */
-    protected function upload(string $file, bool $keepMissing = false, string $name = 'export.csv'): array
-    {
+    protected function upload(
+        string $file,
+        bool $keepMissing = false,
+        string $name = 'export.csv',
+        array $headers = [],
+    ): array {
         $boundary = 'b' . bin2hex(random_bytes(8));
         $body = "--{$boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{$name}\"\r\n"
             . "Content-Type: text/csv\r\n\r\n" . file_get_contents($file) . "\r\n";
@@ -126,22 +132,24 @@ abstract class HttpTestCase extends ImportTestCase
             'POST',
             '/api/imports',
             $body . "--{$boundary}--\r\n",
-            ["Content-Type: multipart/form-data; boundary={$boundary}"],
+            ["Content-Type: multipart/form-data; boundary={$boundary}", ...$headers],
         );
 
         return [$status, self::decode($response)];
     }
 
     /**
+     * @param list<string> $headers
+     *
      * @return array{int, array<string, mixed>}
      */
-    protected function applyPreview(string $id, mixed $token): array
+    protected function applyPreview(string $id, mixed $token, array $headers = []): array
     {
         [$status, $response] = $this->request(
             'POST',
             "/api/imports/{$id}/apply",
             json_encode(['token' => $token], JSON_THROW_ON_ERROR),
-            ['Content-Type: application/json'],
+            ['Content-Type: application/json', ...$headers],
         );
 
         return [$status, self::decode($response)];

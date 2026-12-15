@@ -12,7 +12,8 @@ use EnrolmentSync\Exception\ConfigError;
 final readonly class Config
 {
     /**
-     * @param ?string $importRoot the only directory the MCP server may read files from; null for any
+     * @param ?string      $importRoot   the only directory the MCP server may read files from; null for any
+     * @param list<string> $allowedHosts host names the API answers to and accepts POSTs from, lower case
      */
     public function __construct(
         public string $dbHost,
@@ -27,6 +28,7 @@ final readonly class Config
         public string $appSecret,
         public int $previewTokenTtlSeconds,
         public ?string $importRoot,
+        public array $allowedHosts,
     ) {
     }
 
@@ -46,6 +48,8 @@ final readonly class Config
             appSecret: $env['APP_SECRET'] ?? '',
             previewTokenTtlSeconds: self::positiveInt($env, 'PREVIEW_TOKEN_TTL', 3600),
             importRoot: self::string($env, 'IMPORT_ROOT', '') ?: null,
+            // "api" is the compose service name, which the Vite dev server sends as Host.
+            allowedHosts: self::names($env, 'ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1],api'),
         );
     }
 
@@ -57,6 +61,18 @@ final readonly class Config
         $value = trim($env[$name] ?? '');
 
         return $value === '' ? $default : $value;
+    }
+
+    /**
+     * @param array<string, string> $env
+     *
+     * @return list<string> the comma-separated entries, lower case
+     */
+    private static function names(array $env, string $name, string $default): array
+    {
+        $entries = array_map(trim(...), explode(',', strtolower(self::string($env, $name, $default))));
+
+        return array_values(array_filter($entries, static fn (string $entry): bool => $entry !== ''));
     }
 
     /**

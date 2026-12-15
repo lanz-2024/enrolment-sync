@@ -50,6 +50,69 @@ final class ApiTest extends HttpTestCase
         self::assertSame($result, $this->get("/api/imports/{$preview['id']}")[1]['applied']);
     }
 
+    public function testOnlyListedHostNamesAreServed(): void
+    {
+        $health = function (string $host): array {
+            [$status, $body] = $this->request('GET', '/api/health', headers: ["Host: {$host}"]);
+
+            return [$status, json_decode($body, true)['error']['code'] ?? null];
+        };
+
+        foreach (['localhost', 'LocalHost:8080', '127.0.0.1:9', '[::1]:8080', 'api:8080'] as $host) {
+            self::assertSame([200, null], $health($host), $host);
+        }
+        $foreign = ['evil.example', 'localhost.evil.example:8080', '[::2]', 'localhost@evil.example', ''];
+        foreach ($foreign as $host) {
+            self::assertSame([403, 'forbidden_host'], $health($host), $host);
+        }
+        [$status, $body] = $this->upload($this->csv(self::row()), headers: ['Host: evil.example']);
+        self::assertSame([403, 'forbidden_host'], [$status, $body['error']['code']]);
+        self::assertSame([], glob("{$this->storage}/imports/*"));
+    }
+
+    public function testTheHostListCanBeConfigured(): void
+    {
+        $this->startServer(['ALLOWED_HOSTS' => ' Sync.internal , other.internal']);
+        $status = fn (string $host): int => $this->request('GET', '/api/health', headers: ["Host: {$host}"])[0];
+
+        self::assertSame([200, 200, 403], [
+            $status('sync.internal'),
+            $status('other.internal:8080'),
+            $status('localhost'),
+        ]);
+    }
+
+    public function testPostsFromForeignWebPagesAreRefused(): void
+    {
+        $file = $this->csv(self::row());
+        $foreign = [
+            'http://evil.example',
+            'http://localhost.evil.example',
+            'http://localhost@evil.example',
+            'null',
+            'localhost',
+            '',
+        ];
+        foreach ($foreign as $origin) {
+            [$status, $body] = $this->upload($file, headers: ["Origin: {$origin}"]);
+            self::assertSame([403, 'forbidden_origin'], [$status, $body['error']['code']], $origin);
+        }
+        self::assertSame([], glob("{$this->storage}/imports/*"));
+
+        // What the Vite dev server sends on behalf of the UI.
+        $proxied = ['Host: api:8080', 'Origin: http://localhost:5173'];
+        [$status, $preview] = $this->upload($file, headers: $proxied);
+        self::assertSame(201, $status);
+
+        [$status, $body] = $this->applyPreview($preview['id'], $preview['token'], ['Origin: http://evil.example']);
+        self::assertSame([403, 'forbidden_origin'], [$status, $body['error']['code']]);
+        self::assertSame(0, $this->countRows('enrolments'));
+        // Reading needs no check: without CORS headers the other page never sees the answer.
+        self::assertSame(200, $this->request('GET', '/api/health', headers: ['Origin: http://evil.example'])[0]);
+
+        self::assertSame(200, $this->applyPreview($preview['id'], $preview['token'], $proxied)[0]);
+    }
+
     public function testRowsCanBeFilteredAndPaged(): void
     {
         $this->apply($this->csv(self::row(email: 'changed@example.com')));

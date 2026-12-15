@@ -34,6 +34,9 @@ final readonly class Api
 
     private const int DEFAULT_LIMIT = 100;
 
+    /** A host name or bracketed IPv6 address with an optional port; no user name, path or query. */
+    private const string AUTHORITY = '(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::[0-9]+)?';
+
     private ImportService $imports;
 
     private PreviewStore $previews;
@@ -47,6 +50,8 @@ final readonly class Api
     public function handle(Request $request): Response
     {
         try {
+            $this->checkSource($request);
+
             return $this->route($request);
         } catch (HttpError $e) {
             return Response::error($e->status, $e->errorCode, $e->getMessage());
@@ -72,6 +77,30 @@ final readonly class Api
 
             return Response::error(500, 'internal_error', 'something went wrong on the server; see its log');
         }
+    }
+
+    /**
+     * Refuses what a foreign web page could make a browser send here: a name of its own that it has
+     * pointed at this machine still shows in Host, and a cross-site POST names the page in Origin.
+     */
+    private function checkSource(Request $request): void
+    {
+        if (!$this->namesAllowedHost('', $request->host)) {
+            throw new HttpError(403, 'forbidden_host', 'the server does not answer to this host name');
+        }
+        if (
+            $request->method === 'POST'
+            && $request->origin !== null
+            && !$this->namesAllowedHost('[a-z][a-z0-9+.-]*://', $request->origin)
+        ) {
+            throw new HttpError(403, 'forbidden_origin', 'requests from this web page are not accepted');
+        }
+    }
+
+    private function namesAllowedHost(string $scheme, string $value): bool
+    {
+        return preg_match('#^' . $scheme . self::AUTHORITY . '$#Di', $value, $match) === 1
+            && in_array(strtolower($match[1]), $this->config->allowedHosts, true);
     }
 
     private function route(Request $request): Response

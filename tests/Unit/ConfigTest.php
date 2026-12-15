@@ -24,6 +24,7 @@ final class ConfigTest extends TestCase
         self::assertSame(30, $config->importLockTimeoutSeconds);
         self::assertSame(3600, $config->previewTokenTtlSeconds);
         self::assertNull($config->importRoot);
+        self::assertSame(['localhost', '127.0.0.1', '[::1]', 'api'], $config->allowedHosts);
     }
 
     public function testEnvironmentOverridesDefaults(): void

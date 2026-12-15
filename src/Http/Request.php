@@ -12,7 +12,9 @@ final readonly class Request
     /**
      * @param array<mixed> $query
      * @param array<mixed> $form
-     * @param array<mixed> $files as in $_FILES
+     * @param array<mixed> $files  as in $_FILES
+     * @param string       $host   the Host header, '' when there is none
+     * @param ?string      $origin the Origin header, null when there is none
      */
     private function __construct(
         public string $method,
@@ -21,6 +23,8 @@ final readonly class Request
         private array $form,
         private array $files,
         private int $contentLength,
+        public string $host,
+        public ?string $origin,
     ) {
     }
 
@@ -29,6 +33,8 @@ final readonly class Request
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
         $length = $_SERVER['CONTENT_LENGTH'] ?? 0;
+        $host = $_SERVER['HTTP_HOST'] ?? '';
+        $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
 
         return new self(
             is_string($method) ? $method : 'GET',
@@ -37,6 +43,8 @@ final readonly class Request
             $_POST,
             $_FILES,
             is_numeric($length) ? (int) $length : 0,
+            is_string($host) ? $host : '',
+            is_string($origin) ? $origin : null,
         );
     }
 

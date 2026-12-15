@@ -28,6 +28,7 @@ services:
       APP_SECRET: ${APP_SECRET:-}
       IMPORT_LOCK_TIMEOUT: ${IMPORT_LOCK_TIMEOUT:-30}
       PREVIEW_TOKEN_TTL: ${PREVIEW_TOKEN_TTL:-3600}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,[::1],api}
       # The built-in server handles one request at a time without this.
       PHP_CLI_SERVER_WORKERS: 4
     ports:
