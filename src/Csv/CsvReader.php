@@ -34,6 +34,9 @@ final class CsvReader
     /** Physical lines read so far. */
     private int $linesRead = 0;
 
+    /** Whether the record read last has text right after a closing quote. */
+    private bool $textAfterQuote = false;
+
     /**
      * @param resource $handle
      */
@@ -99,6 +102,7 @@ final class CsvReader
                 cells: $cells,
                 fields: $this->header->fields($cells),
                 headerWidth: $this->header->width(),
+                textAfterQuote: $this->textAfterQuote,
             );
         }
     }
@@ -198,6 +202,7 @@ final class CsvReader
     private function completeRecord(string $record): string
     {
         $startLine = $this->linesRead;
+        $this->textAfterQuote = false;
         $open = $this->endsInsideQuotes($record, false);
         while ($open) {
             $next = $this->readLine();
@@ -234,6 +239,7 @@ final class CsvReader
                 $inside = ($line[$position] ?? '') === '"';
                 $position += $inside ? 1 : 0;
             }
+            $quoted = $inside;
             while ($inside) {
                 $quote = strpos($line, '"', $position);
                 if ($quote === false) {
@@ -241,6 +247,12 @@ final class CsvReader
                 }
                 $inside = ($line[$quote + 1] ?? '') === '"';
                 $position = $quote + ($inside ? 2 : 1);
+            }
+            if ($quoted) {
+                $position += strspn($line, $space, $position);
+                if (!in_array($line[$position] ?? '', ['', $this->delimiter], true)) {
+                    $this->textAfterQuote = true;
+                }
             }
 
             $next = strpos($line, $this->delimiter, $position);

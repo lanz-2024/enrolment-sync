@@ -149,7 +149,7 @@ final class RowValidatorTest extends TestCase
         $row = $this->validate([], [...array_values(self::VALID), 'extra'], physicalLines: 3);
 
         self::assertStringContainsString(
-            'it covers lines 2 to 4 of the file: check for an unclosed quote',
+            'lines 2 to 4 of the file were read as one row: check for an unclosed quote',
             (string) $row->message,
         );
     }

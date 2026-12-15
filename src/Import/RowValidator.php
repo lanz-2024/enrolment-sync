@@ -32,8 +32,20 @@ final readonly class RowValidator
         $values = $this->normalise($record->fields);
         $problems = [];
 
+        if ($record->looksLikeJoinedRows()) {
+            $problems[] = [Reason::MissingField, sprintf(
+                'lines %d to %d of the file were read as one row: check for an unclosed quote',
+                $record->fileLine,
+                $record->fileLine + $record->physicalLines - 1,
+            )];
+        }
         if ($record->hasTooFewCells() || $record->hasTooManyCells()) {
-            $problems[] = [Reason::MissingField, $this->cellCountMessage($record)];
+            $problems[] = [Reason::MissingField, sprintf(
+                'row has %d fields but the header has %d%s',
+                count($record->cells),
+                $record->headerWidth,
+                $record->hasTooManyCells() ? ' (check for an unquoted delimiter)' : '',
+            )];
         }
 
         foreach (Header::REQUIRED as $field) {
@@ -122,24 +134,6 @@ final readonly class RowValidator
         }
 
         return $values;
-    }
-
-    private function cellCountMessage(CsvRecord $record): string
-    {
-        $message = sprintf(
-            'row has %d fields but the header has %d',
-            count($record->cells),
-            $record->headerWidth,
-        );
-        if ($record->physicalLines > 1) {
-            return $message . sprintf(
-                ' (it covers lines %d to %d of the file: check for an unclosed quote)',
-                $record->fileLine,
-                $record->fileLine + $record->physicalLines - 1,
-            );
-        }
-
-        return $record->hasTooManyCells() ? $message . ' (check for an unquoted delimiter)' : $message;
     }
 
     /**

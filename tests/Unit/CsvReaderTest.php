@@ -220,6 +220,23 @@ final class CsvReaderTest extends TestCase
         self::assertFalse($records[2]->hasTooManyCells());
     }
 
+    public function testRowsJoinedByAStrayQuoteAreRecognised(): void
+    {
+        $records = $this->read(
+            self::HEADER . "\n"
+            . "a@b.co,\"Ana,S,C,r,s,e,a,u\nb@b.co,Ben,S,C,r,s,e,a,u\nc@b.co,\"Cy\",S,C,r,s,e,a,u\n"
+            . "d@b.co,\"Dee\nAnn\" ,S,C,r,s,e,a,u\n"
+            . "e@b.co,\"Eve\"x,S,C,r,s,e,a,u\n",
+        );
+
+        // The joined record has the right number of cells, so only the text after the quote gives it away.
+        self::assertCount(9, $records[0]->cells);
+        self::assertSame(
+            [true, false, false],
+            array_map(static fn (CsvRecord $r): bool => $r->looksLikeJoinedRows(), $records),
+        );
+    }
+
     public function testNulBytesAreDropped(): void
     {
         [$record] = $this->read(self::HEADER . "\na@b.co,A\0na,S,C,r,s,e,a,u\n");

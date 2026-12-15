@@ -16,6 +16,7 @@ final readonly class CsvRecord
      * @param list<string>          $cells         every cell in file order, including unknown columns
      * @param array<string, string> $fields        canonical column name => cell ('' when the cell is absent)
      * @param int                   $headerWidth   number of columns in the header
+     * @param bool                  $textAfterQuote a quoted field is followed by more text: "a"b
      */
     public function __construct(
         public int $line,
@@ -24,7 +25,19 @@ final readonly class CsvRecord
         public array $cells,
         public array $fields,
         public int $headerWidth,
+        public bool $textAfterQuote = false,
     ) {
+    }
+
+    /**
+     * True when a stray quote probably swallowed the rows after it. The cell count alone does not
+     * show that: the quote usually ends inside a quoted field of a later row, and what is left of
+     * that row can make the count right again.
+     */
+    public function looksLikeJoinedRows(): bool
+    {
+        return $this->physicalLines > 1
+            && ($this->textAfterQuote || $this->hasTooFewCells() || $this->hasTooManyCells());
     }
 
     public function hasTooFewCells(): bool
