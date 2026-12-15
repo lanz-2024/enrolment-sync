@@ -191,6 +191,16 @@ final class McpTest extends ImportTestCase
         }
     }
 
+    public function testAUrlIsNotAPath(): void
+    {
+        // PHP would open these itself: ftp fetches from another machine, phar reads inside an archive.
+        foreach (['ftp://127.0.0.1/export.csv', 'phar:///tmp/a.phar/export.csv', 'file:///etc/hosts'] as $url) {
+            $result = $this->call('preview_import', ['path' => $url]);
+            self::assertTrue($result['isError'], $url);
+            self::assertStringContainsString('not a URL', $result['content'][0]['text'], $url);
+        }
+    }
+
     public function testFilesOutsideTheImportRootAreRefused(): void
     {
         $outside = $this->csv(self::row());

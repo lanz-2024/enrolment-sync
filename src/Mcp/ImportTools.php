@@ -210,6 +210,10 @@ final readonly class ImportTools
         if (!is_string($path) || $path === '' || str_contains($path, "\0")) {
             throw new UsageError('path must be the path of a CSV file');
         }
+        // The path comes from a model, and PHP would open a URL given where it expects a file.
+        if (preg_match('#^[a-z][a-z0-9+.-]+:#i', $path) === 1) {
+            throw new UsageError('path must be the path of a CSV file, not a URL');
+        }
         if ($this->config->importRoot === null) {
             return $path;
         }
