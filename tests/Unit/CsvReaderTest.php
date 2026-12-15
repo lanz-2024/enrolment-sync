@@ -109,6 +109,17 @@ final class CsvReaderTest extends TestCase
         yield 'pipe' => ['|'];
     }
 
+    public function testAHeaderCellMayHoldALineBreak(): void
+    {
+        foreach (["\n", "\r"] as $break) {
+            [$record] = $this->read(
+                "\"Email{$break}address\"," . substr(self::HEADER, strlen('email,')) . "\na@b.co,Ana,S,C,r,s,e,a,u\n",
+            );
+
+            self::assertSame('a@b.co', $record->fields['email']);
+        }
+    }
+
     public function testExcelSeparatorLineIsSkipped(): void
     {
         [$record] = $this->read(
@@ -360,6 +371,15 @@ final class CsvReaderTest extends TestCase
         yield 'quote swallowing a large file' => [
             self::HEADER . "\nb@b.co,\"Ben,S\n" . str_repeat("c@b.co,Cy,S,C,r,s,e,a,u\n", 60_000),
             'starting on line 2 is never closed',
+        ];
+        $joined = 'the header on line 1 looks joined with the row after it';
+        yield 'header with a quote that swallows a row' => [
+            self::HEADER . ",\"notes\na@b.co,Ana,S,C,r,s,e,a,u,5\"\nb@b.co,Ben,S,C,r,s,e,a,u,\n",
+            $joined,
+        ];
+        yield 'header followed by a lone carriage return' => [
+            self::HEADER . ",notes\ra@b.co,Ana,S,C,r,s,e,a,u,\nb@b.co,Ben,S,C,r,s,e,a,u,\n",
+            $joined,
         ];
         yield 'endless line' => [self::HEADER . "\n" . str_repeat('x', 1_100_000), 'line 2 is longer than 1 MB'];
     }

@@ -51,8 +51,17 @@ final class CsvReader
 
         $first = $this->firstLine();
         $this->delimiter = self::detectDelimiter($first);
+        $headerLine = $this->linesRead;
         $record = $this->completeRecord($first);
-        $this->header = Header::fromCells($this->parse($record));
+        $cells = $this->parse($record);
+        if ($this->isHeaderJoinedWithRow($record, $cells)) {
+            throw new CsvFormatError(sprintf(
+                'the header on line %d looks joined with the row after it: '
+                . 'check for an unclosed quote or a lone carriage return',
+                $headerLine,
+            ));
+        }
+        $this->header = Header::fromCells($cells);
     }
 
     public static function open(string $path): self
@@ -270,6 +279,22 @@ final class CsvReader
             }
             $position = $next + 1;
         }
+    }
+
+    /**
+     * The row would count as extra column names and disappear.
+     *
+     * @param list<string> $cells
+     */
+    private function isHeaderJoinedWithRow(string $record, array $cells): bool
+    {
+        if ($this->hasSwallowedRow($cells) || (substr_count($record, "\n") > 1 && $this->textAfterQuote)) {
+            return true;
+        }
+
+        $parts = preg_split('/\r(?!\n)/', $record) ?: [];
+
+        return count(array_filter($parts, $this->hasDelimitersOfARow(...))) > 1;
     }
 
     /**
