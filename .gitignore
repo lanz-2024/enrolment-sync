@@ -1,0 +1,6 @@
+/vendor/
+/storage/
+/.phpunit.cache/
+/web/node_modules/
+/web/dist/
+.env
