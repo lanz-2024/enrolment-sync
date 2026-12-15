@@ -175,3 +175,10 @@ it('says up front when the database is unreachable', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('cannot reach the database');
 });
+
+it('says that the API is not running when the dev proxy cannot reach it', async () => {
+  routes['GET /api/health'] = () => new Response('', { status: 502 });
+  render(<App />);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Check that the API is running.');
+});

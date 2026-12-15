@@ -177,8 +177,14 @@ function toApiError(status: number, body: unknown): ApiError {
   return new ApiError(
     status,
     typeof error.code === 'string' ? error.code : 'http_error',
-    typeof error.message === 'string' ? error.message : `The server answered with HTTP ${status}.`,
+    typeof error.message === 'string' ? error.message : fallbackMessage(status),
   );
+}
+
+function fallbackMessage(status: number): string {
+  // A proxy in front of the API answers 502 to 504 when the API itself is down.
+  const hint = status >= 502 && status <= 504 ? ' Check that the API is running.' : '';
+  return `The server answered with HTTP ${status}.${hint}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
