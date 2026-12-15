@@ -20,7 +20,8 @@ final class RejectsWriterTest extends ImportTestCase
         );
 
         self::assertSame(
-            "\xEF\xBB\xBF" . 'line,file_line,reason,message,E-Mail,' . substr(self::HEADER, strlen('email,')) . ",notes\r\n"
+            "\xEF\xBB\xBF"
+            . 'line,file_line,reason,message,E-Mail,' . substr(self::HEADER, strlen('email,')) . ",notes\r\n"
             . '2,3,missing_field,"last_name is empty"," ANA@Example.com ",Ana,,CS101,student,'
             . "2026-03-01T09:00:00,2026-11-01T17:00:00,active,2026-02-01T08:00:00,\"a, \"\"b\"\"\"\r\n",
             $this->rejects($file),
