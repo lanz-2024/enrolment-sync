@@ -4,7 +4,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: true,
     port: 5173,
     proxy: {
       '/api': process.env.VITE_API_TARGET || 'http://localhost:8080',
