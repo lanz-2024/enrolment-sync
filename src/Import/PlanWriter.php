@@ -18,21 +18,24 @@ final readonly class PlanWriter
     {
     }
 
-    public function write(Plan $plan, ImportSource $source, string $fileName): int
+    public function write(Plan $plan, ImportSource $source, string $fileName, ?string $previewId): ImportRun
     {
-        $run = $this->db->prepare('INSERT INTO import_runs (source, file_name, file_sha256, plan_digest)
-                                   VALUES (?, ?, ?, ?) RETURNING id');
-        $run->execute([$source->value, $fileName, $plan->fileSha256, $plan->digest]);
+        $run = $this->db->prepare('INSERT INTO import_runs (source, file_name, file_sha256, plan_digest, preview_id)
+                                   VALUES (?, ?, ?, ?, ?) RETURNING id');
+        $run->execute([$source->value, $fileName, $plan->fileSha256, $plan->digest, $previewId]);
         $runId = (int) $run->fetchColumn();
 
         $this->writePeople();
         $this->writeEnrolments($runId);
         $this->db->exec('DELETE FROM enrolments e USING import_removals r WHERE e.id = r.id');
 
-        $this->db->prepare('UPDATE import_runs SET summary = ?, finished_at = clock_timestamp() WHERE id = ?')
-            ->execute([json_encode($plan->summary->toArray(), JSON_THROW_ON_ERROR), $runId]);
+        $finish = $this->db->prepare('UPDATE import_runs SET summary = ?, finished_at = clock_timestamp()
+                                      WHERE id = ? RETURNING finished_at');
+        $finish->execute([json_encode($plan->summary->toArray(), JSON_THROW_ON_ERROR), $runId]);
+        /** @var string $finishedAt */
+        $finishedAt = $finish->fetchColumn();
 
-        return $runId;
+        return new ImportRun($runId, $plan->summary, new \DateTimeImmutable($finishedAt));
     }
 
     /**

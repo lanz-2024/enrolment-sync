@@ -8,6 +8,7 @@ use EnrolmentSync\Config;
 use EnrolmentSync\Csv\CsvReader;
 use EnrolmentSync\Database\ConnectionFactory;
 use EnrolmentSync\Database\Schema;
+use EnrolmentSync\Exception\AlreadyApplied;
 use EnrolmentSync\Exception\DatabaseError;
 use EnrolmentSync\Exception\ImportLocked;
 use EnrolmentSync\Exception\PlanChanged;
@@ -61,6 +62,7 @@ final readonly class ImportService
      *
      * @param ?string                          $fileName       name to record, when $path is a stored copy
      * @param ?string                          $expectedDigest digest of the previewed plan; a different plan is refused
+     * @param ?string                          $previewId      the stored preview being applied; works only once
      * @param (callable(Plan): void)|null      $beforeWrite    last check under the lock; throw to abort
      * @param (callable(Plan, ImportRun): void)|null $consumer reads the plan after the import was committed
      */
@@ -70,6 +72,7 @@ final readonly class ImportService
         ImportSource $source,
         ?string $fileName = null,
         ?string $expectedDigest = null,
+        ?string $previewId = null,
         ?callable $beforeWrite = null,
         ?callable $consumer = null,
     ): ImportRun {
@@ -84,6 +87,7 @@ final readonly class ImportService
             $path,
             $fileName,
             $expectedDigest,
+            $previewId,
             $beforeWrite,
         ): array {
             if ((new Schema($db))->missingTables() !== []) {
@@ -94,6 +98,9 @@ final readonly class ImportService
             // Reading the file needs no lock, so imports only wait for each other's database work.
             $file = (new StageLoader($db))->load($reader);
             $this->lock($db);
+            if ($previewId !== null && (new ImportRuns($db))->findByPreview($previewId) !== null) {
+                throw new AlreadyApplied('this preview was already applied');
+            }
             $plan = (new Planner($db))->plan($reader, $file, $options);
             if ($expectedDigest !== null && !hash_equals($expectedDigest, $plan->digest)) {
                 throw new PlanChanged('the database changed after the preview: preview the file again first');
@@ -101,12 +108,10 @@ final readonly class ImportService
             if ($beforeWrite !== null) {
                 $beforeWrite($plan);
             }
-            $runId = (new PlanWriter($db))->write($plan, $source, $fileName ?? basename($path));
+            $run = (new PlanWriter($db))->write($plan, $source, $fileName ?? basename($path), $previewId);
             $db->commit();
 
-            $appliedAt = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
-
-            return [$plan, new ImportRun($runId, $plan->summary, $appliedAt)];
+            return [$plan, $run];
         });
 
         if ($consumer !== null) {
@@ -118,6 +123,19 @@ final readonly class ImportService
         }
 
         return $run;
+    }
+
+    /**
+     * The import that applied a stored preview. Committed together with the data, so it is right
+     * even when the process that applied the preview died before it could answer.
+     */
+    public function findAppliedPreview(string $previewId): ?ImportRun
+    {
+        $db = ConnectionFactory::connect($this->config);
+
+        return $this->guard($db, static fn (): ?ImportRun => (new Schema($db))->missingTables() === []
+            ? (new ImportRuns($db))->findByPreview($previewId)
+            : null);
     }
 
     /**

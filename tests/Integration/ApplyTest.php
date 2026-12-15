@@ -6,6 +6,7 @@ namespace EnrolmentSync\Tests\Integration;
 
 use EnrolmentSync\Config;
 use EnrolmentSync\Database\ConnectionFactory;
+use EnrolmentSync\Exception\AlreadyApplied;
 use EnrolmentSync\Exception\DatabaseError;
 use EnrolmentSync\Exception\ImportLocked;
 use EnrolmentSync\Exception\PlanChanged;
@@ -253,6 +254,25 @@ final class ApplyTest extends ImportTestCase
         );
         self::assertEquals($run->summary->toArray(), json_decode((string) $stored['summary'], true));
         self::assertNotNull($stored['finished_at']);
+    }
+
+    public function testAPreviewCanBeAppliedOnlyOnce(): void
+    {
+        $file = $this->csv(self::row());
+        $apply = fn (): ImportRun => $this->service()->apply(
+            $file,
+            new ImportOptions(),
+            ImportSource::Api,
+            previewId: 'p1',
+        );
+        self::assertNull($this->service()->findAppliedPreview('p1'));
+
+        $run = $apply();
+
+        self::assertEquals($run, $this->service()->findAppliedPreview('p1'));
+        self::assertNull($this->service()->findAppliedPreview('p2'));
+        $this->expectException(AlreadyApplied::class);
+        $apply();
     }
 
     public function testAnImportThatCannotGetTheLockGivesUp(): void

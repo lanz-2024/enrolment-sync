@@ -57,6 +57,8 @@ final readonly class Schema
                     file_name   text NOT NULL,
                     file_sha256 text NOT NULL,
                     plan_digest text NOT NULL,
+                    -- Set by the API. Unique, so a preview can be applied only once, whatever happens.
+                    preview_id  text UNIQUE,
                     summary     jsonb,
                     started_at  timestamptz NOT NULL DEFAULT now(),
                     finished_at timestamptz

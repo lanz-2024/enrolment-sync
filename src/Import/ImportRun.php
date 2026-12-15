@@ -15,4 +15,16 @@ final readonly class ImportRun
         public \DateTimeImmutable $appliedAt,
     ) {
     }
+
+    /**
+     * @return array{importRunId: int, appliedAt: string, summary: array<string, mixed>}
+     */
+    public function toArray(): array
+    {
+        return [
+            'importRunId' => $this->id,
+            'appliedAt' => $this->appliedAt->format(\DATE_ATOM),
+            'summary' => $this->summary->toArray(),
+        ];
+    }
 }
