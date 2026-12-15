@@ -61,7 +61,7 @@ final class CsvReader
         if ($this->isHeaderJoinedWithRow($record, $cells)) {
             throw new CsvFormatError(sprintf(
                 'the header on line %d looks joined with the row after it: '
-                . 'check for an unclosed quote or a lone carriage return',
+                . 'check for an unclosed quote, a lone carriage return or a missing line break',
                 $headerLine,
             ));
         }
@@ -298,7 +298,21 @@ final class CsvReader
 
         $parts = preg_split('/\r(?!\n)/', $record) ?: [];
 
-        return count(array_filter($parts, $this->hasDelimitersOfARow(...))) > 1;
+        return count(array_filter($parts, $this->hasDelimitersOfARow(...))) > 1
+            || self::isHeaderWithoutLineBreak($cells);
+    }
+
+    /**
+     * The last column name and the first cell of the row then count as one. Many cells alone prove
+     * nothing, because a header may have any number of unknown columns, but none is named like an
+     * email address.
+     *
+     * @param list<string> $cells
+     */
+    private static function isHeaderWithoutLineBreak(array $cells): bool
+    {
+        return count($cells) >= 2 * count(Header::REQUIRED) - 1
+            && str_contains(implode('', $cells), '@');
     }
 
     /**

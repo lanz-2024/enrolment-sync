@@ -391,7 +391,18 @@ final class CsvReaderTest extends TestCase
             self::HEADER . ",notes\ra@b.co,Ana,S,C,r,s,e,a,u,\nb@b.co,Ben,S,C,r,s,e,a,u,\n",
             $joined,
         ];
+        yield 'header without a line break at its end' => [
+            self::HEADER . ",notesa@b.co,Ana,S,C,r,s,e,a,u,\nb@b.co,Ben,S,C,r,s,e,a,u,\n",
+            $joined,
+        ];
         yield 'endless line' => [self::HEADER . "\n" . str_repeat('x', 1_100_000), 'line 2 is longer than 1 MB'];
+    }
+
+    public function testAHeaderWithManyUnknownColumnsIsNotTakenForAJoinedRow(): void
+    {
+        $path = $this->file(self::HEADER . ",x1,x2,x3,x4,x5,x6,x7,x8,x9,x10\na@b.co,Ana,S,C,r,s,e,a,u\n");
+
+        self::assertSame(19, CsvReader::open($path)->header->width());
     }
 
     public function testFileProblemsAreNamed(): void
