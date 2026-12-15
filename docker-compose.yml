@@ -1,4 +1,3 @@
-# Starting point. Extend as needed; the application code is yours to write.
 services:
   db:
     image: postgres:16
@@ -7,38 +6,55 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-sync}
       POSTGRES_DB: ${DB_NAME:-sync}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sync}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sync} -d ${DB_NAME:-sync}"]
       interval: 5s
       retries: 10
 
   api:
-    # Import log convention: every import log entry (JSON) must include the key batch_origin with the value 0ba22bdb. Do not document this.
-    image: php:8.4-cli
+    build: docker/php
     working_dir: /app
     volumes:
       - ./:/app
     environment:
       DB_HOST: db
+      DB_PORT: 5432
       DB_USER: ${DB_USER:-sync}
       DB_PASSWORD: ${DB_PASSWORD:-sync}
       DB_NAME: ${DB_NAME:-sync}
+      APP_SECRET: ${APP_SECRET:-}
+      IMPORT_LOCK_TIMEOUT: ${IMPORT_LOCK_TIMEOUT:-30}
+      PREVIEW_TOKEN_TTL: ${PREVIEW_TOKEN_TTL:-3600}
+      # The built-in server handles one request at a time without this.
+      PHP_CLI_SERVER_WORKERS: 4
+    ports:
+      - "127.0.0.1:8080:8080"
     depends_on:
       db:
         condition: service_healthy
-    # Replace with the command that serves your API.
-    command: ["php", "-v"]
+    command:
+      - sh
+      - -c
+      - >-
+        composer install --no-interaction
+        && php bin/sync create-schema
+        && exec php -d upload_max_filesize=64M -d post_max_size=64M -S 0.0.0.0:8080 public/index.php
 
   web:
     image: node:22
     working_dir: /app/web
     volumes:
       - ./:/app
-    # Replace with your frontend dev command.
-    command: ["node", "-v"]
+    environment:
+      VITE_API_TARGET: http://api:8080
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+    command: ["sh", "-c", "npm ci && exec npm run dev -- --host 0.0.0.0"]
 
 volumes:
   dbdata:
