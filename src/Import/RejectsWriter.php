@@ -42,10 +42,13 @@ final class RejectsWriter
      */
     private static function neutralise(string $cell): string
     {
-        return (string) preg_replace(
-            '/^(?=[\t\r\n])|(?:^|(?<=[;|\t\r\n]))(?=[\s"]*[=+\-@＝＋－＠])/u',
-            "'",
+        // Every match consumes its whole run of white space, so long runs are read only once.
+        $safe = preg_replace_callback(
+            '/((?:^|[;|\t\r\n])[\s"]*+)([=+\-@＝＋－＠]?)/u',
+            static fn (array $match): string => $match[1] . ($match[2] === '' ? '' : "'" . $match[2]),
             $cell,
-        );
+        ) ?? "'" . $cell;
+
+        return $safe !== '' && str_contains("\t\r\n", $safe[0]) ? "'" . $safe : $safe;
     }
 }
