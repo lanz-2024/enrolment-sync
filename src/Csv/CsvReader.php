@@ -90,7 +90,8 @@ final class CsvReader
         $line = 0;
         while (($first = $this->readLine()) !== null) {
             $fileLine = $this->linesRead;
-            $cells = $this->parse($this->completeRecord($first));
+            $record = rtrim($this->completeRecord($first), "\r\n");
+            $cells = $this->parse($record);
             if (self::isBlank($cells)) {
                 continue;
             }
@@ -104,6 +105,7 @@ final class CsvReader
                 headerWidth: $this->header->width(),
                 requiredWidth: $this->header->requiredWidth(),
                 textAfterQuote: $this->textAfterQuote,
+                loneCarriageReturn: preg_match('/\r(?!\n)/', $record) === 1,
             );
         }
     }

@@ -18,6 +18,7 @@ final readonly class CsvRecord
      * @param int                   $headerWidth   number of columns in the header
      * @param int                   $requiredWidth cells needed to reach every required column
      * @param bool                  $textAfterQuote a quoted field is followed by more text: "a"b
+     * @param bool                  $loneCarriageReturn holds a "\r" that did not end the line
      */
     public function __construct(
         public int $line,
@@ -28,18 +29,35 @@ final readonly class CsvRecord
         public int $headerWidth,
         public int $requiredWidth,
         public bool $textAfterQuote = false,
+        public bool $loneCarriageReturn = false,
     ) {
     }
 
     /**
-     * True when a stray quote probably swallowed the rows after it. The cell count alone does not
-     * show that: the quote usually ends inside a quoted field of a later row, and what is left of
-     * that row can make the count right again.
+     * True when this is probably several rows, so that the rows after the first would go unnoticed.
      */
     public function looksLikeJoinedRows(): bool
     {
+        return $this->isJoinedByQuote() || $this->isJoinedByCarriageReturn();
+    }
+
+    /**
+     * A stray quote probably swallowed the rows after it. The cell count alone does not show that:
+     * the quote usually ends inside a quoted field of a later row, and what is left of that row can
+     * make the count right again.
+     */
+    public function isJoinedByQuote(): bool
+    {
         return $this->physicalLines > 1
             && ($this->textAfterQuote || $this->hasTooFewCells() || $this->hasTooManyCells());
+    }
+
+    /**
+     * In a file whose lines end in "\n", some tools still write "\r" alone between two rows.
+     */
+    public function isJoinedByCarriageReturn(): bool
+    {
+        return $this->loneCarriageReturn && $this->hasTooManyCells();
     }
 
     public function hasTooFewCells(): bool

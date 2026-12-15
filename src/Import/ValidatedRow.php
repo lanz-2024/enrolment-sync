@@ -6,7 +6,7 @@ namespace EnrolmentSync\Import;
 
 /**
  * One normalised row, ready for staging. Invalid rows keep what could be read of them: their email
- * and course still show that the file mentions the enrolment.
+ * still shows that the file mentions the person.
  */
 final readonly class ValidatedRow
 {

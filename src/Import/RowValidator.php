@@ -32,11 +32,16 @@ final readonly class RowValidator
         $values = $this->normalise($record->fields);
         $problems = [];
 
-        if ($record->looksLikeJoinedRows()) {
+        if ($record->isJoinedByQuote()) {
             $problems[] = [Reason::MissingField, sprintf(
                 'lines %d to %d of the file were read as one row: check for an unclosed quote',
                 $record->fileLine,
                 $record->fileLine + $record->physicalLines - 1,
+            )];
+        } elseif ($record->isJoinedByCarriageReturn()) {
+            $problems[] = [Reason::MissingField, sprintf(
+                'line %d of the file holds a lone carriage return and too many fields: it is probably several rows',
+                $record->fileLine,
             )];
         }
         if ($record->lacksRequiredCells() || $record->hasTooManyCells()) {

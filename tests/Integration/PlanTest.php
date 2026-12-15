@@ -9,6 +9,7 @@ use EnrolmentSync\Import\ImportOptions;
 use EnrolmentSync\Import\Plan;
 use EnrolmentSync\Import\PlanRow;
 use EnrolmentSync\Import\Removal;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * How rows are classified, against each other and against stored data.
@@ -147,6 +148,71 @@ final class PlanTest extends ImportTestCase
 
         self::assertSame(['ana@example.com BIO150'], $this->removals($next));
         self::assertSame([], $this->removals($next, keepMissing: true));
+    }
+
+    /**
+     * The columns of a rejected row cannot be trusted, so it may mean any enrolment of the person.
+     */
+    #[DataProvider('unreliableRows')]
+    public function testARejectedRowProtectsEveryEnrolmentOfThePerson(string $row, string $outcome): void
+    {
+        $this->apply($this->csv(
+            self::row(),
+            self::row(course: 'BIO150'),
+            self::row(email: 'ben@example.com'),
+            self::row(email: 'cy@example.com'),
+        ));
+        $next = $this->csv($row, self::row(email: 'ben@example.com'));
+
+        self::assertSame([1 => $outcome, 2 => 'unchanged/ok'], $this->outcomes($next));
+        self::assertSame(['cy@example.com CS101'], $this->removals($next));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unreliableRows(): iterable
+    {
+        yield 'unquoted comma in the name' => [self::row(last: 'Silva, Jr'), 'skip/missing_field'];
+        yield 'both names in one cell' => [
+            str_replace('Ana,Silva', 'Ana Silva', self::row()),
+            'skip/missing_field',
+        ];
+        yield 'bad date' => [self::row(starts: 'soon'), 'skip/bad_date'];
+        yield 'ends before it starts' => [self::row(ends: '2026-02-01'), 'skip/ends_before_start'];
+    }
+
+    public function testAnAcceptedRowProtectsOnlyTheEnrolmentItNames(): void
+    {
+        $this->apply($this->csv(self::row(), self::row(course: 'BIO150'), self::row(course: 'ENG1')));
+
+        self::assertSame(['ana@example.com ENG1'], $this->removals($this->csv(
+            self::row(),
+            self::row(),
+            self::row(course: 'BIO150', role: 'student'),
+            self::row(course: 'BIO150', role: 'teacher'),
+        )));
+    }
+
+    public function testRowsJoinedByALoneCarriageReturnRemoveNothing(): void
+    {
+        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com'), self::row(email: 'cy@example.com')));
+
+        $file = $this->csv(
+            self::row() . "\r" . self::row(email: 'ben@example.com'),
+            self::row(email: 'dee@example.com'),
+        );
+
+        self::assertSame([1 => 'skip/missing_field', 2 => 'create/ok'], $this->outcomes($file));
+        self::assertSame([], $this->removals($file));
+        self::assertSame([
+            'the record on line 2 of the file looks like several rows joined by a stray quote or a lone '
+            . 'carriage return, so no stored enrolments will be removed',
+        ], $this->warnings($file));
+        self::assertStringStartsWith(
+            'line 2 of the file holds a lone carriage return and too many fields: it is probably several rows',
+            (string) $this->previewRows($file)[1]->message,
+        );
     }
 
     public function testARemovalCarriesWhatThePreviewShows(): void

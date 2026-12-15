@@ -11,7 +11,7 @@ final readonly class StagedFile
 {
     /**
      * @param int  $validRows       rows that passed validation
-     * @param ?int $suspectFileLine first record that looks like several rows joined by a stray quote
+     * @param ?int $suspectFileLine first record that looks like several rows joined into one
      */
     public function __construct(
         public int $validRows,

@@ -33,8 +33,8 @@ final readonly class Planner
         } elseif ($findRemovals && $file->suspectFileLine !== null) {
             $findRemovals = false;
             $warnings[] = sprintf(
-                'the record on line %d of the file looks like several rows joined by a stray quote, '
-                . 'so no stored enrolments will be removed',
+                'the record on line %d of the file looks like several rows joined by a stray quote or a lone '
+                . 'carriage return, so no stored enrolments will be removed',
                 $file->suspectFileLine,
             );
         }
@@ -201,19 +201,26 @@ final readonly class Planner
     }
 
     /**
-     * Any mention in the file keeps an enrolment, even in a rejected row: a typo in a date must
-     * not unenrol someone.
+     * A row that failed validation keeps every enrolment of the person: its other columns cannot be
+     * trusted, the course included. Two conditions rather than one with OR, which PostgreSQL could
+     * only join on the email, comparing every pair when many rows share one.
      */
     private function collectRemovals(bool $enabled): void
     {
+        $failedValidation = implode(', ', array_map(
+            fn (Reason $reason): string => (string) $this->db->quote($reason->value),
+            Reason::VALIDATION_ORDER,
+        ));
         $this->db->exec(sprintf(<<<'SQL'
             CREATE TEMP TABLE import_removals AS
             SELECT e.id, e.email, e.course_code, e.role, e.status, e.ends_at, e.source_updated_at
             FROM enrolments e
             WHERE %s AND NOT EXISTS (
                 SELECT 1 FROM import_stage s WHERE s.email = e.email AND s.course_code = e.course_code
+            ) AND NOT EXISTS (
+                SELECT 1 FROM import_stage s WHERE s.email = e.email AND s.reason IN (%s)
             )
-            SQL, $enabled ? 'true' : 'false'));
+            SQL, $enabled ? 'true' : 'false', $failedValidation));
     }
 
     /**
