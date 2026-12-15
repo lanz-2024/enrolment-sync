@@ -36,11 +36,16 @@ final class RejectsWriter
     }
 
     /**
-     * Spreadsheets run cells that start with these characters as formulas, and the values come from
-     * outside. The added quote changes such a value, which is the price of opening the file safely.
+     * Spreadsheets run cells that start with = + - @ as formulas, and the values come from outside.
+     * A cell can also start inside a value: where Excel splits on semicolons, "x;=1" is two cells.
+     * The added quote changes such a value, which is the price of opening the file safely.
      */
     private static function neutralise(string $cell): string
     {
-        return $cell !== '' && str_contains("=+-@\t\r", $cell[0]) ? "'" . $cell : $cell;
+        return (string) preg_replace(
+            '/^(?=[\t\r\n])|(?:^|(?<=[;|\t\r\n]))(?=[\s"]*[=+\-@＝＋－＠])/u',
+            "'",
+            $cell,
+        );
     }
 }

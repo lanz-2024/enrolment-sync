@@ -7,6 +7,7 @@ namespace EnrolmentSync\Tests\Integration;
 use EnrolmentSync\Import\ImportOptions;
 use EnrolmentSync\Import\Plan;
 use EnrolmentSync\Import\RejectsWriter;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class RejectsWriterTest extends ImportTestCase
 {
@@ -33,6 +34,41 @@ final class RejectsWriterTest extends ImportTestCase
         ));
 
         self::assertStringContainsString("x,'=HYPERLINK(1),'@SUM,'+1,'-2,2026-03-01T09:00:00", $csv);
+    }
+
+    /**
+     * Excel splits on semicolons in many countries, so a formula can also start in mid-cell. The
+     * comma needs no care: cells that contain one are quoted.
+     */
+    #[DataProvider('hiddenFormulas')]
+    public function testFormulasBehindAnotherSeparatorAreNeutralised(string $value, string $expected): void
+    {
+        $file = $this->file(
+            self::HEADER . ",notes\n" . self::row(last: '') . ',"' . str_replace('"', '""', $value) . "\"\n",
+        );
+
+        $cells = [];
+        foreach (explode("\r\n", $this->rejects($file), 2) as $part) {
+            $cells = str_getcsv(rtrim($part, "\r\n"), ',', '"', '');
+        }
+
+        self::assertSame($expected, end($cells));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function hiddenFormulas(): iterable
+    {
+        yield 'semicolon' => ['x;=1+1', "x;'=1+1"];
+        yield 'semicolon, space and quote' => ['x; "=1+1', "x;' \"=1+1"];
+        yield 'pipe' => ['x|@SUM(1)', "x|'@SUM(1)"];
+        yield 'tab' => ["x\t-1", "x\t'-1"];
+        yield 'new line' => ["x\n=1", "x\n'=1"];
+        yield 'leading space' => [' =1', "' =1"];
+        yield 'leading tab' => ["\tx", "'\tx"];
+        yield 'full-width sign' => ['＝1+1', "'＝1+1"];
+        yield 'harmless text is untouched' => ['a-b; c=d, -e', 'a-b; c=d, -e'];
     }
 
     private function rejects(string $file): string
