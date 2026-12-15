@@ -144,7 +144,7 @@ final readonly class PreviewStore
         }
         $search = mb_strtolower($search);
 
-        return $this->page($id, self::ROWS, $offset, $limit, static function (string $line) use ($needles, $search): bool {
+        $matches = static function (string $line) use ($needles, $search): bool {
             foreach ($needles as $needle) {
                 if (!str_contains($line, $needle)) {
                     return false;
@@ -160,7 +160,9 @@ final readonly class PreviewStore
                 mb_strtolower("{$row['email']}\n{$row['courseCode']}\n{$row['message']}"),
                 $search,
             );
-        });
+        };
+
+        return $this->page($id, self::ROWS, $offset, $limit, $matches);
     }
 
     /**

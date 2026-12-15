@@ -312,8 +312,9 @@ final class ApiTest extends HttpTestCase
     public function testTooLargeUploads(): void
     {
         $file = $this->csv(...array_fill(0, 2000, self::row()));
-        foreach ([['upload_max_filesize=10K', 'post_max_size=1M'], ['upload_max_filesize=1M', 'post_max_size=10K']] as $limits) {
-            $this->startServer(phpOptions: ['-d', $limits[0], '-d', $limits[1]]);
+        // First the file exceeds the upload limit, then the whole body exceeds the POST limit.
+        foreach ([['10K', '1M'], ['1M', '10K']] as [$upload, $post]) {
+            $this->startServer(phpOptions: ['-d', "upload_max_filesize={$upload}", '-d', "post_max_size={$post}"]);
 
             [$status, $body] = $this->upload($file);
 

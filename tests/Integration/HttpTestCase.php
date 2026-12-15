@@ -50,9 +50,10 @@ abstract class HttpTestCase extends ImportTestCase
         fclose($socket);
 
         $log = $this->file('');
+        // The same error settings as in docker-compose.yml.
+        $errorSettings = ['-d', 'display_errors=0', '-d', 'log_errors=1'];
         $server = proc_open(
-            // The same error settings as in docker-compose.yml.
-            [PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=1', ...$phpOptions, '-S', $this->address, self::ROOT . '/public/index.php'],
+            [PHP_BINARY, ...$errorSettings, ...$phpOptions, '-S', $this->address, self::ROOT . '/public/index.php'],
             [0 => ['file', '/dev/null', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
             $pipes,
             env_vars: $env + ['STORAGE_DIR' => $this->storage] + getenv(),
