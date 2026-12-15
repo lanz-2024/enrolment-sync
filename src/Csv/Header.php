@@ -71,21 +71,28 @@ final readonly class Header
      */
     public static function fromCells(array $cells): self
     {
-        $columns = [];
+        $exact = $aliased = [];
         foreach ($cells as $position => $cell) {
-            $name = self::canonicalName($cell);
-            if (!in_array($name, self::REQUIRED, true)) {
-                continue;
+            $written = self::normalise($cell);
+            if (in_array($written, self::REQUIRED, true)) {
+                $exact[$written][] = $position;
+            } elseif (isset(self::ALIASES[$written])) {
+                $aliased[self::ALIASES[$written]][] = $position;
             }
-            if (isset($columns[$name])) {
+        }
+
+        $columns = [];
+        // A column with the name itself wins; an alias next to it is just another unknown column.
+        foreach ($exact + $aliased as $name => $positions) {
+            if (count($positions) > 1) {
                 throw new CsvFormatError(sprintf(
                     'the header has two columns for %s: "%s" and "%s"',
                     $name,
-                    trim($cells[$columns[$name]]),
-                    trim($cell),
+                    trim($cells[$positions[0]]),
+                    trim($cells[$positions[1]]),
                 ));
             }
-            $columns[$name] = $position;
+            $columns[$name] = $positions[0];
         }
 
         $missing = array_values(array_diff(self::REQUIRED, array_keys($columns)));
@@ -116,6 +123,19 @@ final readonly class Header
     }
 
     /**
+     * How many cells a row needs to reach every required column.
+     */
+    public function requiredWidth(): int
+    {
+        $last = 0;
+        foreach ($this->columns as $position) {
+            $last = max($last, $position);
+        }
+
+        return $last + 1;
+    }
+
+    /**
      * @param list<string> $cells
      *
      * @return array<string, string>
@@ -132,9 +152,15 @@ final readonly class Header
 
     private static function canonicalName(string $cell): string
     {
-        $name = strtolower(str_replace("\u{FEFF}", '', $cell));
-        $name = trim((string) preg_replace('/[^a-z0-9]+/', '_', $name), '_');
+        $name = self::normalise($cell);
 
         return self::ALIASES[$name] ?? $name;
+    }
+
+    private static function normalise(string $cell): string
+    {
+        $name = strtolower(str_replace("\u{FEFF}", '', $cell));
+
+        return trim((string) preg_replace('/[^a-z0-9]+/', '_', $name), '_');
     }
 }

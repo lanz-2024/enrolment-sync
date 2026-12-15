@@ -9,6 +9,7 @@ use EnrolmentSync\Csv\CsvRecord;
 use EnrolmentSync\Exception\CsvFormatError;
 use EnrolmentSync\Exception\FileError;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class CsvReaderTest extends TestCase
@@ -62,6 +63,29 @@ final class CsvReaderTest extends TestCase
         self::assertSame('e', $record->fields['ends_at']);
         self::assertSame('active', $record->fields['status']);
         self::assertSame('u', $record->fields['source_updated_at']);
+    }
+
+    #[TestWith(['course_id,' . self::HEADER, 'OTHER,a@b.co,Ana,S,C,r,s,e,a,u'])]
+    #[TestWith([self::HEADER . ',course_id', 'a@b.co,Ana,S,C,r,s,e,a,u,OTHER'])]
+    #[TestWith(['course,course_id,' . self::HEADER, 'OTHER,OTHER,a@b.co,Ana,S,C,r,s,e,a,u'])]
+    public function testTheExactColumnNameWinsOverAnAlias(string $header, string $row): void
+    {
+        [$record] = $this->read("{$header}\n{$row}\n");
+
+        self::assertSame('C', $record->fields['course_code']);
+        self::assertContains('OTHER', $record->cells);
+    }
+
+    public function testARowOnlyNeedsToReachTheLastRequiredColumn(): void
+    {
+        $records = $this->read(
+            self::HEADER . ",notes\n" . "a@b.co,Ana,S,C,r,s,e,a,u\na@b.co,Ana,S,C,r,s,e,a\n",
+        );
+
+        self::assertSame(
+            [false, true],
+            array_map(static fn (CsvRecord $r): bool => $r->lacksRequiredCells(), $records),
+        );
     }
 
     #[DataProvider('delimiters')]
@@ -268,8 +292,16 @@ final class CsvReaderTest extends TestCase
         ];
         yield 'no header' => ["a@b.co,Ana,S,CS101,student,s,e,active,u\n", 'missing required columns'];
         yield 'two columns for one field' => [
-            self::HEADER . ",E-mail\n",
-            'two columns for email: "email" and "E-mail"',
+            self::HEADER . ",Email\n",
+            'two columns for email: "email" and "Email"',
+        ];
+        yield 'two exact names' => [
+            self::HEADER . ",Course Code\n",
+            'two columns for course_code: "course_code" and "Course Code"',
+        ];
+        yield 'two aliases without the exact name' => [
+            str_replace('course_code', 'course,course_id', self::HEADER) . "\n",
+            'two columns for course_code: "course" and "course_id"',
         ];
         yield 'only blank lines' => ["\n\n  \n", 'no header line'];
         yield 'quote never closed' => [

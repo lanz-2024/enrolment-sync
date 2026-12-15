@@ -133,6 +133,26 @@ final class RowValidatorTest extends TestCase
         self::assertSame('row has 8 fields but the header has 9; source_updated_at is empty', $row->message);
     }
 
+    public function testTrailingOptionalCellsMayBeLeftOut(): void
+    {
+        $row = $this->validate([], headerWidth: 10);
+
+        self::assertTrue($row->isValid());
+        self::assertNull($row->message);
+    }
+
+    public function testARowOverSeveralLinesNeedsEveryCell(): void
+    {
+        // A stray quote can leave joined rows that happen to end after the last required column.
+        $row = $this->validate([], physicalLines: 2, headerWidth: 10);
+
+        self::assertSame(Reason::MissingField, $row->reason);
+        self::assertSame(
+            'lines 2 to 3 of the file were read as one row: check for an unclosed quote',
+            $row->message,
+        );
+    }
+
     public function testTooManyFields(): void
     {
         $row = $this->validate([], [...array_values(self::VALID), 'extra']);
@@ -167,8 +187,12 @@ final class RowValidatorTest extends TestCase
      * @param array<string, string> $fields
      * @param ?list<string>         $cells
      */
-    private function validate(array $fields, ?array $cells = null, int $physicalLines = 1): ValidatedRow
-    {
+    private function validate(
+        array $fields,
+        ?array $cells = null,
+        int $physicalLines = 1,
+        ?int $headerWidth = null,
+    ): ValidatedRow {
         $fields += self::VALID;
 
         return (new RowValidator())->validate(new CsvRecord(
@@ -177,7 +201,8 @@ final class RowValidatorTest extends TestCase
             physicalLines: $physicalLines,
             cells: $cells ?? array_values($fields),
             fields: $fields,
-            headerWidth: count(self::VALID),
+            headerWidth: $headerWidth ?? count(self::VALID),
+            requiredWidth: count(self::VALID),
         ));
     }
 }

@@ -39,7 +39,7 @@ final readonly class RowValidator
                 $record->fileLine + $record->physicalLines - 1,
             )];
         }
-        if ($record->hasTooFewCells() || $record->hasTooManyCells()) {
+        if ($record->lacksRequiredCells() || $record->hasTooManyCells()) {
             $problems[] = [Reason::MissingField, sprintf(
                 'row has %d fields but the header has %d%s',
                 count($record->cells),

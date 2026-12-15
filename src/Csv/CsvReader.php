@@ -102,6 +102,7 @@ final class CsvReader
                 cells: $cells,
                 fields: $this->header->fields($cells),
                 headerWidth: $this->header->width(),
+                requiredWidth: $this->header->requiredWidth(),
                 textAfterQuote: $this->textAfterQuote,
             );
         }

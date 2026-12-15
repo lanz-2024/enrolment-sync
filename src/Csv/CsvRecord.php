@@ -16,6 +16,7 @@ final readonly class CsvRecord
      * @param list<string>          $cells         every cell in file order, including unknown columns
      * @param array<string, string> $fields        canonical column name => cell ('' when the cell is absent)
      * @param int                   $headerWidth   number of columns in the header
+     * @param int                   $requiredWidth cells needed to reach every required column
      * @param bool                  $textAfterQuote a quoted field is followed by more text: "a"b
      */
     public function __construct(
@@ -25,6 +26,7 @@ final readonly class CsvRecord
         public array $cells,
         public array $fields,
         public int $headerWidth,
+        public int $requiredWidth,
         public bool $textAfterQuote = false,
     ) {
     }
@@ -43,6 +45,14 @@ final readonly class CsvRecord
     public function hasTooFewCells(): bool
     {
         return count($this->cells) < $this->headerWidth;
+    }
+
+    /**
+     * Optional columns at the end may be left out, as many exporters do for empty ones.
+     */
+    public function lacksRequiredCells(): bool
+    {
+        return count($this->cells) < $this->requiredWidth;
     }
 
     /**
