@@ -90,6 +90,8 @@ final class NormalizerTest extends TestCase
         yield 'apostrophe' => ["O'BRIEN", "O'Brien"];
         yield 'typographic apostrophe' => ['o’brien', 'O’Brien'];
         yield 'hyphen' => ['mary-jane', 'Mary-Jane'];
+        yield 'initials' => ['J.R.', 'J.R.'];
+        yield 'lower case initials' => ['j.r. smith', 'J.R. Smith'];
         yield 'several words' => ['  ANA   MARIA ', 'Ana Maria'];
         yield 'accents' => ['ÉLODIE', 'Élodie'];
         yield 'decomposed accents' => ["E\u{301}LODIE", 'Élodie'];

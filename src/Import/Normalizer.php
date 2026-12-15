@@ -79,7 +79,7 @@ final class Normalizer
     }
 
     /**
-     * Fixes names typed in a single case ("O'BRIEN", "mary-jane"). Mixed case is kept, because it
+     * Fixes names typed in a single case ("O'BRIEN", "mary-jane", "j.r."). Mixed case is kept, because it
      * was typed on purpose ("McDonald", "van der Berg").
      */
     public function name(string $value): string
@@ -92,7 +92,7 @@ final class Normalizer
         }
 
         return (string) preg_replace_callback(
-            "/(^|[\\s\\-'’])(\\p{L})/u",
+            "/(^|[\\s\\-'’.])(\\p{L})/u",
             static fn (array $match): string => $match[1] . mb_convert_case($match[2], MB_CASE_TITLE),
             $lower,
         );
