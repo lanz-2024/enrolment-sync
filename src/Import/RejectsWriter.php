@@ -14,6 +14,8 @@ final class RejectsWriter
      */
     public function write(Plan $plan, $stream): void
     {
+        // Without the byte order mark Excel reads the file as Windows-1252 and garbles names like Māia.
+        fwrite($stream, "\xEF\xBB\xBF");
         self::put($stream, ['line', 'file_line', 'reason', 'message', ...$plan->header]);
         foreach ($plan->rejects() as $row) {
             self::put($stream, [
