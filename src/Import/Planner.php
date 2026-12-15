@@ -45,12 +45,25 @@ final readonly class Planner
         $this->compareNames();
         $this->collectRemovals($findRemovals);
 
+        $summary = $this->summarise();
+        $unidentified = $summary->removals > 0 ? $this->countRowsWithoutEmail() : 0;
+        if ($unidentified > 0) {
+            $warnings[] = $unidentified === 1
+                ? '1 row has no usable email address, so its stored enrolment may be among those removed: '
+                    . 'check the list before applying'
+                : sprintf(
+                    '%d rows have no usable email address, so their stored enrolments may be among those removed: '
+                    . 'check the list before applying',
+                    $unidentified,
+                );
+        }
+
         return new Plan(
             $this->db,
             $reader->header->cells,
             $reader->sha256,
             $this->digest($options),
-            $this->summarise(),
+            $summary,
             $warnings,
         );
     }
@@ -93,7 +106,7 @@ final readonly class Planner
     {
         $this->db->exec(<<<'SQL'
             WITH ranked AS (
-                SELECT line,
+                SELECT line, email, course_code,
                        first_value(line) OVER same_enrolment AS first_line,
                        first_value(source_updated_at) OVER same_enrolment AS first_updated_at
                 FROM import_stage
@@ -104,11 +117,14 @@ final readonly class Planner
             SET action = 'skip',
                 reason = CASE WHEN s.source_updated_at < r.first_updated_at
                               THEN 'stale_source' ELSE 'duplicate_in_file' END,
-                message = format('same email, course and role as line %s, which comes first and is used', r.first_line)
+                message = format('same email, course and role as line %s, which comes first and ', r.first_line)
+                    || CASE WHEN r.first_updated_at < e.source_updated_at
+                            THEN 'decides, but is older than the stored enrolment' ELSE 'is used' END
                     || CASE WHEN s.source_updated_at < r.first_updated_at THEN '; this row is older'
                             WHEN s.source_updated_at > r.first_updated_at THEN '; note that this row is newer'
                             ELSE '' END
             FROM ranked r
+            LEFT JOIN enrolments e ON e.email = r.email AND e.course_code = r.course_code
             WHERE s.line = r.line AND r.first_line <> r.line
             SQL);
     }
@@ -221,6 +237,17 @@ final readonly class Planner
                 SELECT 1 FROM import_stage s WHERE s.email = e.email AND s.reason IN (%s)
             )
             SQL, $enabled ? 'true' : 'false', $failedValidation));
+    }
+
+    /**
+     * Such a row cannot protect anyone's enrolments, because it does not say whose they are.
+     */
+    private function countRowsWithoutEmail(): int
+    {
+        $count = $this->db->query("SELECT count(*) FROM import_stage WHERE reason = 'invalid_email' OR email = ''");
+        \assert($count !== false);
+
+        return (int) $count->fetchColumn();
     }
 
     /**

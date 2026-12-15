@@ -33,6 +33,24 @@ final class PlanTest extends ImportTestCase
         self::assertStringContainsString('this row is newer', (string) $rows[4]->message);
     }
 
+    public function testAFirstRowOlderThanTheStoredEnrolmentIsNotCalledUsed(): void
+    {
+        $this->apply($this->csv(self::row(updated: '2026-05-01T08:00:00')));
+
+        $rows = $this->previewRows($this->csv(
+            self::row(updated: '2026-03-01T08:00:00'),
+            self::row(updated: '2026-07-01T08:00:00'),
+        ));
+
+        self::assertSame('skip/stale_source', self::outcome($rows[1]));
+        self::assertSame('skip/duplicate_in_file', self::outcome($rows[2]));
+        self::assertSame(
+            'same email, course and role as line 1, which comes first and decides, but is older than the stored '
+            . 'enrolment; note that this row is newer',
+            $rows[2]->message,
+        );
+    }
+
     public function testDifferentRolesRejectEveryRowOfTheGroup(): void
     {
         $rows = $this->previewRows($this->csv(
@@ -242,6 +260,31 @@ final class PlanTest extends ImportTestCase
             [$expected],
             $removals,
         );
+    }
+
+    public function testRowsWithoutAUsableEmailAreMentionedWhenSomethingIsRemoved(): void
+    {
+        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com'), self::row(email: 'cy@example.com')));
+
+        // A typo in Ben's address: nothing connects the row to his stored enrolment.
+        $one = $this->csv(self::row(), self::row(email: 'ben@example'));
+        self::assertSame(['ben@example.com CS101', 'cy@example.com CS101'], $this->removals($one));
+        self::assertSame([
+            '1 row has no usable email address, so its stored enrolment may be among those removed: '
+            . 'check the list before applying',
+        ], $this->warnings($one));
+
+        self::assertSame([
+            '2 rows have no usable email address, so their stored enrolments may be among those removed: '
+            . 'check the list before applying',
+        ], $this->warnings($this->csv(self::row(), self::row(email: 'ben@example'), self::row(email: ''))));
+    }
+
+    public function testRowsWithoutAUsableEmailNeedNoWarningWhenNothingIsRemoved(): void
+    {
+        $this->apply($this->csv(self::row()));
+
+        self::assertSame([], $this->warnings($this->csv(self::row(), self::row(email: 'ben@example'))));
     }
 
     public function testAFileWithoutValidRowsRemovesNothing(): void
