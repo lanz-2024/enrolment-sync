@@ -61,6 +61,8 @@ The text output, the UI and `rejects.csv` carry a message with the actual proble
 
 A row with several problems gets one code, chosen in the order the brief lists them: `invalid_email`, `missing_field`, `bad_date`, `ends_before_start`. The message lists every problem. An empty email counts as `missing_field`.
 
+The brief describes `ok` as a row that is created. Updated and unchanged rows are valid too and have no code of their own, so they are also reported as `ok`.
+
 ## Line numbers
 
 `line` counts data records from 1. Blank lines, and lines that contain only delimiters, are not records and are not counted. A quoted field can contain a line break, so `line` does not always match what a text editor shows. The text output and `rejects.csv` add the physical line as well.
