@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EnrolmentSync\Tests\Integration;
+
+use EnrolmentSync\Import\Action;
+use EnrolmentSync\Import\ImportOptions;
+use EnrolmentSync\Import\Plan;
+use EnrolmentSync\Import\PlanRow;
+
+/**
+ * How rows are classified, against each other and against stored data.
+ */
+final class PlanTest extends ImportTestCase
+{
+    public function testSameEnrolmentTwiceKeepsTheFirstRow(): void
+    {
+        $rows = $this->previewRows($this->csv(
+            self::row(updated: '2026-02-02T08:00:00'),
+            self::row(updated: '2026-02-02T08:00:00'),
+            self::row(email: 'ANA@example.com', course: 'cs101', updated: '2026-02-01T08:00:00'),
+            self::row(updated: '2026-02-03T08:00:00'),
+        ));
+
+        self::assertSame(['create/ok', 'skip/duplicate_in_file', 'skip/stale_source', 'skip/duplicate_in_file'], [
+            self::outcome($rows[1]), self::outcome($rows[2]), self::outcome($rows[3]), self::outcome($rows[4]),
+        ]);
+        self::assertStringContainsString('as line 1,', (string) $rows[2]->message);
+        self::assertStringContainsString('this row is older', (string) $rows[3]->message);
+        self::assertStringContainsString('this row is newer', (string) $rows[4]->message);
+    }
+
+    public function testDifferentRolesRejectEveryRowOfTheGroup(): void
+    {
+        $rows = $this->previewRows($this->csv(
+            self::row(role: 'student'),
+            self::row(role: 'student'),
+            self::row(role: 'teacher'),
+            self::row(course: 'BIO150', role: 'teacher'),
+        ));
+
+        foreach ([1, 2, 3] as $line) {
+            self::assertSame('conflict/role_conflict_in_file', self::outcome($rows[$line]));
+            self::assertSame(
+                'ana@example.com has different roles in CS101: line 1 (student), line 2 (student), line 3 (teacher)',
+                $rows[$line]->message,
+            );
+        }
+        self::assertSame('create/ok', self::outcome($rows[4]));
+    }
+
+    public function testALongConflictMessageIsCut(): void
+    {
+        $rows = $this->previewRows($this->csv(
+            self::row(role: 'teacher'),
+            ...array_fill(0, 14, self::row(role: 'student')),
+        ));
+
+        self::assertStringEndsWith('line 10 (student) and 5 more', (string) $rows[15]->message);
+    }
+
+    public function testInvalidRowsTakeNoPartInLaterChecks(): void
+    {
+        self::assertSame(
+            [1 => 'skip/bad_date', 2 => 'create/ok', 3 => 'skip/missing_field'],
+            $this->outcomes($this->csv(
+                self::row(role: 'teacher', starts: '2026-02-30'),
+                self::row(role: 'student'),
+                self::row(role: 'assistant', last: ''),
+            )),
+        );
+    }
+
+    public function testComparisonWithStoredEnrolments(): void
+    {
+        $this->apply($this->csv(
+            self::row(email: 'same@example.com'),
+            self::row(email: 'changed@example.com'),
+            self::row(email: 'older@example.com'),
+            self::row(email: 'touched@example.com'),
+            self::row(email: 'equal@example.com'),
+        ));
+
+        $rows = $this->previewRows($this->csv(
+            self::row(email: 'same@example.com'),
+            self::row(
+                email: 'changed@example.com',
+                role: 'teacher',
+                status: 'suspended',
+                updated: '2026-02-02T08:00:00',
+            ),
+            self::row(email: 'older@example.com', role: 'teacher', updated: '2026-01-31T08:00:00'),
+            self::row(email: 'touched@example.com', updated: '2026-02-02T08:00:00'),
+            self::row(email: 'equal@example.com', status: 'suspended'),
+            self::row(email: 'new@example.com'),
+        ));
+
+        self::assertSame(
+            ['unchanged/ok', 'update/ok', 'skip/stale_source', 'update/ok', 'update/ok', 'create/ok'],
+            array_map(self::outcome(...), array_values($rows)),
+        );
+        self::assertNull($rows[1]->changes);
+        self::assertEquals(
+            [
+                'role' => ['student', 'teacher'],
+                'status' => ['active', 'suspended'],
+                'source_updated_at' => ['2026-01-31T19:00:00+00:00', '2026-02-01T19:00:00+00:00'],
+            ],
+            $rows[2]->changes,
+        );
+        self::assertSame(
+            'the stored enrolment is newer (2026-01-31T19:00:00+00:00); this row is from 2026-01-30T19:00:00+00:00',
+            $rows[3]->message,
+        );
+        self::assertNull($rows[3]->changes);
+        self::assertSame(['source_updated_at'], array_keys($rows[4]->changes ?? []));
+        self::assertEquals(['status' => ['active', 'suspended']], $rows[5]->changes);
+    }
+
+    public function testANewNameTurnsAnUnchangedEnrolmentIntoAnUpdate(): void
+    {
+        $this->apply($this->csv(self::row(last: 'Silva')));
+
+        $rows = $this->previewRows($this->csv(self::row(last: 'Santos')));
+
+        self::assertSame('update/ok', self::outcome($rows[1]));
+        self::assertEquals(['last_name' => ['Silva', 'Santos']], $rows[1]->changes);
+    }
+
+    public function testRemovalsAreEnrolmentsTheFileDoesNotMention(): void
+    {
+        $this->apply($this->csv(
+            self::row(),
+            self::row(course: 'BIO150'),
+            self::row(email: 'ben@example.com'),
+            self::row(email: 'cy@example.com'),
+        ));
+        $next = $this->csv(
+            self::row(),
+            // Rejected rows still mention their enrolment, so ben and cy keep theirs.
+            self::row(email: 'BEN@example.com', starts: 'soon'),
+            self::row(email: 'cy@example.com', role: 'student'),
+            self::row(email: 'cy@example.com', role: 'teacher'),
+        );
+
+        self::assertSame(['ana@example.com BIO150'], $this->removals($next));
+        self::assertSame([], $this->removals($next, keepMissing: true));
+    }
+
+    public function testAFileWithoutValidRowsRemovesNothing(): void
+    {
+        $this->apply($this->csv(self::row()));
+
+        foreach ([$this->csv(), $this->csv(self::row(email: 'x', course: 'ENG1'))] as $file) {
+            self::assertSame([], $this->removals($file));
+            self::assertStringContainsString('no valid rows', $this->warnings($file)[0]);
+        }
+    }
+
+    public function testAStrayQuoteThatJoinsRowsRemovesNothing(): void
+    {
+        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com'), self::row(email: 'cy@example.com')));
+
+        // The quote before Ana opens a field that only closes at the one before Cy.
+        $file = $this->file(
+            self::HEADER . "\n" . self::row(email: 'dee@example.com') . "\n"
+            . self::row(first: '"Ana') . "\n" . self::row(email: 'ben@example.com') . "\n"
+            . self::row(email: 'cy@example.com', first: '"Cy') . "\n",
+        );
+
+        self::assertSame([1 => 'create/ok', 2 => 'skip/missing_field'], $this->outcomes($file));
+        self::assertSame([], $this->removals($file));
+        self::assertStringContainsString('the record on line 3', $this->warnings($file)[0]);
+    }
+
+    public function testValuesSurviveTheCopyFormat(): void
+    {
+        $cells = ['a@b.co', "back\\slash \\N \\t", "tab\there", "new\nline\r\nhere", 'x', 'x', 'x', 'x', '"quoted" é😀'];
+        $file = $this->file('');
+        $handle = fopen($file, 'wb');
+        self::assertNotFalse($handle);
+        fwrite($handle, self::HEADER . "\n");
+        fputcsv($handle, $cells, ',', '"', '');
+        fclose($handle);
+
+        $rejected = $this->service()->preview(
+            $file,
+            new ImportOptions(),
+            static fn (Plan $plan): array => iterator_to_array($plan->rejects(), false),
+        );
+
+        self::assertCount(1, $rejected);
+        self::assertSame($cells, $rejected[0]->cells);
+    }
+
+    public function testSummaryCountsEveryActionAndReason(): void
+    {
+        $summary = $this->service()->preview(
+            $this->csv(self::row(), self::row(), self::row(email: 'x')),
+            new ImportOptions(),
+            static fn (Plan $plan): array => [$plan->summary->toArray(), $plan->summary->rejected()],
+        );
+
+        self::assertSame([[
+            'total' => 3,
+            'byAction' => ['create' => 1, 'update' => 0, 'unchanged' => 0, 'skip' => 2, 'conflict' => 0],
+            'byReason' => [
+                'ok' => 1,
+                'invalid_email' => 1,
+                'missing_field' => 0,
+                'bad_date' => 0,
+                'ends_before_start' => 0,
+                'role_conflict_in_file' => 0,
+                'stale_source' => 0,
+                'duplicate_in_file' => 1,
+            ],
+            'removals' => 0,
+        ], 2], $summary);
+    }
+
+    public function testRowsAreFetchedCompletelyAcrossPortions(): void
+    {
+        $lines = [];
+        for ($i = 1; $i <= 4321; $i++) {
+            $lines[] = self::row(email: "user{$i}@example.com");
+        }
+
+        $rows = $this->previewRows($this->csv(...$lines));
+
+        self::assertSame(range(1, 4321), array_keys($rows));
+        self::assertSame(Action::Create, $rows[4321]->action);
+    }
+
+    private static function outcome(PlanRow $row): string
+    {
+        return $row->action->value . '/' . $row->reason->value;
+    }
+}
