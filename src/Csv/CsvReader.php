@@ -50,6 +50,10 @@ final class CsvReader
         $this->lineEnding = $this->detectLineEnding();
 
         $first = $this->firstLine();
+        // In UTF-16 every character of the header has a NUL byte. One further down is only stray.
+        if (str_contains($first, "\0")) {
+            throw new CsvFormatError('the file looks like UTF-16 without a byte order mark: export it as UTF-8');
+        }
         $this->delimiter = self::detectDelimiter($first);
         $headerLine = $this->linesRead;
         $record = $this->completeRecord($first);

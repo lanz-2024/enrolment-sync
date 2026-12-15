@@ -372,6 +372,16 @@ final class CsvReaderTest extends TestCase
             self::HEADER . "\nb@b.co,\"Ben,S\n" . str_repeat("c@b.co,Cy,S,C,r,s,e,a,u\n", 60_000),
             'starting on line 2 is never closed',
         ];
+        foreach (['UTF-16LE', 'UTF-16BE'] as $encoding) {
+            yield "{$encoding} without a byte order mark" => [
+                mb_convert_encoding(
+                    self::HEADER . "\r\na@b.co,Māia,Nguyễn,C,r,s,e,a,u\r\n",
+                    $encoding,
+                    'UTF-8',
+                ),
+                'the file looks like UTF-16 without a byte order mark: export it as UTF-8',
+            ];
+        }
         $joined = 'the header on line 1 looks joined with the row after it';
         yield 'header with a quote that swallows a row' => [
             self::HEADER . ",\"notes\na@b.co,Ana,S,C,r,s,e,a,u,5\"\nb@b.co,Ben,S,C,r,s,e,a,u,\n",
