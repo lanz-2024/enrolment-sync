@@ -233,7 +233,7 @@ final class ApiTest extends HttpTestCase
         self::assertStringContainsStringIgnoringCase('content-type: text/csv', $headers);
         self::assertStringContainsString('attachment; filename="rejects.csv"', $headers);
         $lines = explode("\r\n", $csv);
-        self::assertSame('line,file_line,reason,message,' . self::HEADER, $lines[0]);
+        self::assertSame("\xEF\xBB\xBF" . 'line,file_line,reason,message,' . self::HEADER, $lines[0]);
         self::assertStringStartsWith("2,3,invalid_email,", $lines[1]);
         self::assertStringContainsString(",x,'=1+1,Silva,", $lines[1]);
         self::assertSame(['', 3], [$lines[2], count($lines)]);
