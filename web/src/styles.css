@@ -237,3 +237,8 @@ tbody th {
 .badge-conflict {
   color: #a4141c;
 }
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}

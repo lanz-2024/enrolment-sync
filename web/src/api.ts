@@ -63,6 +63,15 @@ export interface RowsQuery {
   limit: number;
 }
 
+/** A stored enrolment that is not in the file and will be deleted when the import is applied. */
+export interface Removal {
+  email: string;
+  courseCode: string;
+  role: string;
+  status: string;
+  endsAt: string;
+}
+
 export interface Page<T> {
   total: number;
   offset: number;
@@ -122,6 +131,17 @@ export async function getRows(
     signal ? { signal } : {},
   );
   return { ...page, rows: page.rows.map((row) => ({ ...row, changes: toChanges(row.changes) })) };
+}
+
+export function getRemovals(
+  id: string,
+  { offset, limit }: { offset: number; limit: number },
+  signal?: AbortSignal,
+): Promise<Page<Removal>> {
+  return request<Page<Removal>>(
+    `${importPath(id)}/removals?offset=${offset}&limit=${limit}`,
+    signal ? { signal } : {},
+  );
 }
 
 export async function applyImport(id: string, token: string): Promise<ApplyResult> {

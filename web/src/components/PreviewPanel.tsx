@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { type ImportSummary, rejectsUrl } from '../api';
 import { countRejected, formatCount } from '../format';
+import { RemovalsList } from './RemovalsList';
 import { RowsTable } from './RowsTable';
 import { SummaryTables } from './SummaryTables';
 
@@ -27,7 +28,7 @@ export function PreviewPanel({ preview, applied, children }: Props) {
         <>
           <p>Nothing has been written yet. This is what applying the file would do.</p>
           <SummaryTables summary={summary} />
-          <Removals count={summary.removals} keepMissing={preview.keepMissing} />
+          <Removals preview={preview} />
         </>
       )}
       {rejected > 0 && (
@@ -46,18 +47,22 @@ export function PreviewPanel({ preview, applied, children }: Props) {
   );
 }
 
-function Removals({ count, keepMissing }: { count: number; keepMissing: boolean }) {
-  if (keepMissing) {
+function Removals({ preview }: { preview: ImportSummary }) {
+  const count = preview.summary.removals;
+  if (preview.keepMissing) {
     return <p>Stored enrolments missing from this file will be kept.</p>;
   }
   if (count === 0) {
     return <p>No stored enrolments will be deleted.</p>;
   }
   return (
-    <p className="notice notice-warning">
-      <strong>Warning: {formatCount(count, 'stored enrolment')} will be deleted</strong> because{' '}
-      {count === 1 ? 'it is' : 'they are'} not in this file. To keep {count === 1 ? 'it' : 'them'}, tick “Keep
-      enrolments missing from the file” above and preview again.
-    </p>
+    <div className="notice notice-warning">
+      <p>
+        <strong>Warning: {formatCount(count, 'stored enrolment')} will be deleted</strong> because{' '}
+        {count === 1 ? 'it is' : 'they are'} not in this file. To keep {count === 1 ? 'it' : 'them'}, tick “Keep
+        enrolments missing from the file” above and preview again.
+      </p>
+      <RemovalsList importId={preview.id} count={count} />
+    </div>
   );
 }

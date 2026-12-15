@@ -64,6 +64,8 @@ describe('preview', () => {
     await uploadFile();
 
     expect(await screen.findByText('Warning: 3 stored enrolments will be deleted')).toBeInTheDocument();
+    expect(screen.getByText('Show the 3 enrolments that will be deleted')).toBeInTheDocument();
+
     expect(screen.getByRole('link', { name: 'Download rejects.csv' })).toHaveAttribute(
       'href',
       `${IMPORT_PATH}/rejects.csv`,
