@@ -100,7 +100,8 @@ export function RowsTable({ importId, summary, pageSize = 100 }: Props) {
         <div className="table-scroll" role="region" aria-label="Rows, scrollable" tabIndex={0}>
           <table aria-busy={loading}>
             <caption>
-              Dates under Changes are in UTC, as stored. “File line” is the line to look for in a text editor.
+              Changed dates under Details are in UTC, as stored. “File line” is the line to look for in a text
+              editor.
             </caption>
             <thead>
               <tr>
@@ -108,11 +109,10 @@ export function RowsTable({ importId, summary, pageSize = 100 }: Props) {
                 <th scope="col">File line</th>
                 <th scope="col">Action</th>
                 <th scope="col">Reason</th>
+                <th scope="col">Details</th>
                 <th scope="col">Email</th>
                 <th scope="col">Course</th>
                 <th scope="col">Role</th>
-                <th scope="col">Message</th>
-                <th scope="col">Changes</th>
               </tr>
             </thead>
             <tbody>
@@ -138,19 +138,25 @@ const Row = memo(function Row({ row }: { row: PreviewRow }) {
         <ActionBadge action={row.action} />
       </td>
       <td>{REASON_LABELS[row.reason]}</td>
-      <td>{row.email}</td>
-      <td>{row.courseCode}</td>
-      <td>{row.role}</td>
-      <td>{row.message}</td>
       <td>
-        {changes.length > 0 && (
-          <ul className="changes">
-            {changes.map((change) => (
-              <li key={change}>{change}</li>
-            ))}
-          </ul>
-        )}
+        <div className="long-value details">
+          {changes.length > 0 && (
+            <ul className="changes">
+              {changes.map((change) => (
+                <li key={change}>{change}</li>
+              ))}
+            </ul>
+          )}
+          {row.message && <p>{row.message}</p>}
+        </div>
       </td>
+      <td>
+        <div className="long-value email">{row.email}</div>
+      </td>
+      <td>
+        <div className="long-value">{row.courseCode}</div>
+      </td>
+      <td>{row.role}</td>
     </tr>
   );
 });

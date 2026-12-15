@@ -206,8 +206,27 @@ tbody th {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/*
+ * Blocks inside table cells: min-width has no reliable effect on a cell itself. The minimum keeps
+ * a column from shrinking to a letter per line on a narrow screen.
+ */
+.long-value {
+  min-width: 8ch;
   overflow-wrap: anywhere;
+}
+
+.email {
+  min-width: 14rem;
+}
+
+.details {
   min-width: 16rem;
+}
+
+.details p {
+  margin: 0;
 }
 
 .badge {

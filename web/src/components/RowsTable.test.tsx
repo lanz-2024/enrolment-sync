@@ -145,18 +145,41 @@ describe('filters', () => {
   });
 });
 
-it('shows what changes on an updated row', async () => {
+it('shows what changes on an updated row, then the message, right after the reason', async () => {
   fetchMock.mockResolvedValue(
     jsonResponse({
       total: 1,
       offset: 0,
       limit: 10,
-      rows: [previewRow({ action: 'update', changes: { role: ['student', 'teacher'] } })],
+      rows: [
+        previewRow({
+          action: 'update',
+          changes: { role: ['student', 'teacher'] },
+          message: 'name kept from a newer row',
+        }),
+      ],
     }),
   );
   render(<RowsTable importId={IMPORT_ID} summary={planSummary()} pageSize={10} />);
 
-  expect(await screen.findByText('role: student -> teacher')).toBeInTheDocument();
+  const change = await screen.findByText('role: student -> teacher');
+  const message = screen.getByText('name kept from a newer row');
+  expect(change.compareDocumentPosition(message)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  const headers = screen.getAllByRole('columnheader').map((header) => header.textContent);
+  expect(headers).toEqual([
+    'Row',
+    'File line',
+    'Action',
+    'Reason',
+    'Details',
+    'Email',
+    'Course',
+    'Role',
+  ]);
+  const details = screen.getAllByRole('cell')[headers.indexOf('Details')];
+  expect(details).toContainElement(change);
+  expect(details).toContainElement(message);
 });
 
 it('offers a retry when the rows cannot be loaded', async () => {
