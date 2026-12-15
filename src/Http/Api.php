@@ -173,6 +173,7 @@ final readonly class Api
                         'createdAt' => (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format(\DATE_ATOM),
                         'keepMissing' => $options->keepMissing,
                         'summary' => $plan->summary->toArray(),
+                        'warnings' => $plan->warnings,
                         'token' => $token['token'],
                         'tokenExpiresAt' => $token['expiresAt']->format(\DATE_ATOM),
                         'digest' => $plan->digest,

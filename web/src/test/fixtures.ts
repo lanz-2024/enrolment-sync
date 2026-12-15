@@ -29,6 +29,7 @@ export function importSummary(overrides: Partial<ImportSummary> = {}): ImportSum
     summary: planSummary(),
     token: 'v1.1.signature',
     tokenExpiresAt: '2026-12-15T01:00:00Z',
+    warnings: [],
     applied: null,
     ...overrides,
   };

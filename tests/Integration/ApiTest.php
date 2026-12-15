@@ -18,9 +18,13 @@ final class ApiTest extends HttpTestCase
 
         self::assertSame(201, $status);
         self::assertEqualsCanonicalizing(
-            ['id', 'fileName', 'sha256', 'createdAt', 'keepMissing', 'summary', 'token', 'tokenExpiresAt', 'applied'],
+            [
+                'id', 'fileName', 'sha256', 'createdAt', 'keepMissing', 'summary', 'warnings',
+                'token', 'tokenExpiresAt', 'applied',
+            ],
             array_keys($preview),
         );
+        self::assertSame([], $preview['warnings']);
         self::assertMatchesRegularExpression('/^[a-f0-9]{16}$/', $preview['id']);
         self::assertSame('März 2026.csv', $preview['fileName']);
         self::assertSame(hash_file('sha256', $file), $preview['sha256']);
@@ -48,6 +52,34 @@ final class ApiTest extends HttpTestCase
             $this->query('SELECT source, file_name FROM import_runs')[0],
         );
         self::assertSame($result, $this->get("/api/imports/{$preview['id']}")[1]['applied']);
+    }
+
+    public function testWarningsOfThePlanAreReported(): void
+    {
+        $this->apply($this->csv(self::row()));
+
+        [$status, $preview] = $this->upload($this->csv(self::row(email: 'x')));
+
+        self::assertSame(201, $status);
+        self::assertSame(
+            ['the file has no valid rows, so no stored enrolments will be removed'],
+            $preview['warnings'] ?? null,
+        );
+        self::assertSame($preview['warnings'], $this->get("/api/imports/{$preview['id']}")[1]['warnings'] ?? null);
+    }
+
+    public function testAPreviewStoredWithoutWarningsHasNone(): void
+    {
+        [, $preview] = $this->upload($this->csv(self::row(email: 'x')));
+        $path = "{$this->storage}/imports/{$preview['id']}/meta.json";
+        $meta = json_decode((string) file_get_contents($path), true);
+        self::assertIsArray($meta);
+        unset($meta['warnings']);
+        file_put_contents($path, json_encode($meta, JSON_THROW_ON_ERROR));
+
+        [$status, $stored] = $this->get("/api/imports/{$preview['id']}");
+
+        self::assertSame([200, []], [$status, $stored['warnings'] ?? null]);
     }
 
     public function testOnlyListedHostNamesAreServed(): void

@@ -14,7 +14,8 @@ use EnrolmentSync\Import\RejectsWriter;
  * far as the API is concerned.
  *
  * @phpstan-type Meta array{id: string, fileName: string, sha256: string, createdAt: string,
- *     keepMissing: bool, summary: array<string, mixed>, token: string, tokenExpiresAt: string, digest: string}
+ *     keepMissing: bool, summary: array<string, mixed>, warnings: list<string>, token: string,
+ *     tokenExpiresAt: string, digest: string}
  */
 final readonly class PreviewStore
 {
@@ -123,8 +124,11 @@ final readonly class PreviewStore
             return null;
         }
 
+        /** @var array<string, mixed> $meta */
+        $meta = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
         /** @var Meta */
-        return json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        return $meta + ['warnings' => []]; // Not every stored preview has them.
     }
 
     /**

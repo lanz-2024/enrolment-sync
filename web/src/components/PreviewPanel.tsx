@@ -27,6 +27,7 @@ export function PreviewPanel({ preview, applied, children }: Props) {
       {!applied && (
         <>
           <p>Nothing has been written yet. This is what applying the file would do.</p>
+          <Warnings messages={preview.warnings} />
           <SummaryTables summary={summary} />
           <Removals preview={preview} />
         </>
@@ -44,6 +45,19 @@ export function PreviewPanel({ preview, applied, children }: Props) {
       {!applied && <h3>Rows</h3>}
       <RowsTable importId={preview.id} summary={summary} />
     </section>
+  );
+}
+
+function Warnings({ messages }: { messages: string[] }) {
+  if (messages.length === 0) return null;
+  return (
+    <div role="alert" className="notice notice-warning">
+      {messages.map((message) => (
+        <p key={message}>
+          <strong>Warning:</strong> {message}
+        </p>
+      ))}
+    </div>
   );
 }
 

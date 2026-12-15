@@ -38,6 +38,8 @@ export interface ImportSummary {
   createdAt: string;
   keepMissing: boolean;
   summary: PlanSummary;
+  /** What to know about the file before applying it; empty when there is nothing to say. */
+  warnings: string[];
   token: string;
   tokenExpiresAt: string;
   applied: ApplyResult | null;

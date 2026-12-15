@@ -72,6 +72,27 @@ describe('preview', () => {
     );
   });
 
+  it('shows every warning about the file above the summary', async () => {
+    const warnings = ['the file has no valid rows', '2 rows have no usable email address'];
+    servePreview({ warnings });
+    await uploadFile();
+
+    const alert = await screen.findByRole('alert');
+    expect(Array.from(alert.children, (line) => line.textContent)).toEqual([
+      'Warning: the file has no valid rows',
+      'Warning: 2 rows have no usable email address',
+    ]);
+    const [summary] = screen.getAllByRole('table');
+    expect(alert.compareDocumentPosition(summary!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('shows no alert when there is nothing to warn about', async () => {
+    await uploadFile();
+
+    expect(await screen.findByRole('button', { name: 'Apply import…' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows why a file was refused, and lets the user try again', async () => {
     routes['POST /api/imports'] = () =>
       errorResponse(422, 'csv_format', 'The file has no course_code column.');
