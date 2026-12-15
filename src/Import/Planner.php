@@ -33,8 +33,8 @@ final readonly class Planner
         } elseif ($findRemovals && $file->suspectFileLine !== null) {
             $findRemovals = false;
             $warnings[] = sprintf(
-                'the record on line %d of the file looks like several rows joined by a stray quote or a lone '
-                . 'carriage return, so no stored enrolments will be removed',
+                'the record on line %d of the file looks like several rows joined into one, '
+                . 'so no stored enrolments will be removed',
                 $file->suspectFileLine,
             );
         }

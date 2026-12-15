@@ -40,7 +40,9 @@ final readonly class CsvRecord
      */
     public function looksLikeJoinedRows(): bool
     {
-        return $this->isJoinedByQuote() || $this->isJoinedByCarriageReturn();
+        return $this->isJoinedByQuote()
+            || $this->isJoinedByCarriageReturn()
+            || $this->isJoinedWithoutLineBreak();
     }
 
     /**
@@ -60,6 +62,16 @@ final readonly class CsvRecord
     public function isJoinedByCarriageReturn(): bool
     {
         return $this->loneCarriageReturn && $this->hasTooManyCells();
+    }
+
+    /**
+     * Pasting one export after another leaves two rows on one line when the first has no line break
+     * at its end. The last cell of one row and the first of the next then count as one.
+     */
+    public function isJoinedWithoutLineBreak(): bool
+    {
+        return $this->hasTooManyCells()
+            && count($this->cells) >= $this->headerWidth + count(Header::REQUIRED) - 1;
     }
 
     public function hasTooFewCells(): bool

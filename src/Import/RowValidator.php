@@ -43,6 +43,11 @@ final readonly class RowValidator
                 'line %d of the file holds a lone carriage return and too many fields: it is probably several rows',
                 $record->fileLine,
             )];
+        } elseif ($record->isJoinedWithoutLineBreak()) {
+            $problems[] = [Reason::MissingField, sprintf(
+                'line %d of the file has enough fields for several rows: check for a missing line break',
+                $record->fileLine,
+            )];
         }
         if ($record->lacksRequiredCells() || $record->hasTooManyCells()) {
             $problems[] = [Reason::MissingField, sprintf(

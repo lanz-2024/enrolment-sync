@@ -232,13 +232,49 @@ final class PlanTest extends ImportTestCase
         self::assertSame([1 => 'skip/missing_field', 2 => 'create/ok'], $this->outcomes($file));
         self::assertSame([], $this->removals($file));
         self::assertSame([
-            'the record on line 2 of the file looks like several rows joined by a stray quote or a lone '
-            . 'carriage return, so no stored enrolments will be removed',
+            'the record on line 2 of the file looks like several rows joined into one, '
+            . 'so no stored enrolments will be removed',
         ], $this->warnings($file));
         self::assertStringStartsWith(
             'line 2 of the file holds a lone carriage return and too many fields: it is probably several rows',
             (string) $this->previewRows($file)[1]->message,
         );
+    }
+
+    public function testRowsWithoutALineBreakBetweenThemRemoveNothing(): void
+    {
+        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com'), self::row(email: 'cy@example.com')));
+
+        // Two exports pasted together, the first without a line break at its end.
+        $file = $this->csv(
+            self::row() . self::row(email: 'ben@example.com'),
+            self::row(email: 'dee@example.com'),
+        );
+
+        self::assertSame([1 => 'skip/missing_field', 2 => 'create/ok'], $this->outcomes($file));
+        self::assertSame([], $this->removals($file));
+        self::assertSame([
+            'the record on line 2 of the file looks like several rows joined into one, '
+            . 'so no stored enrolments will be removed',
+        ], $this->warnings($file));
+        self::assertStringStartsWith(
+            'line 2 of the file has enough fields for several rows: check for a missing line break',
+            (string) $this->previewRows($file)[1]->message,
+        );
+    }
+
+    public function testAFewStrayDelimitersDoNotLookLikeASecondRow(): void
+    {
+        $this->apply($this->csv(self::row(), self::row(email: 'ben@example.com'), self::row(email: 'cy@example.com')));
+
+        $file = $this->csv(
+            self::row() . str_repeat(',x', 7),
+            self::row(email: 'ben@example.com') . str_repeat(',', 20),
+        );
+
+        self::assertSame([1 => 'skip/missing_field', 2 => 'unchanged/ok'], $this->outcomes($file));
+        self::assertSame(['cy@example.com CS101'], $this->removals($file));
+        self::assertSame([], $this->warnings($file));
     }
 
     public function testARemovalCarriesWhatThePreviewShows(): void
